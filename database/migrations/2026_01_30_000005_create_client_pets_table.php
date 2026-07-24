@@ -43,6 +43,8 @@ return new class extends Migration
             // perro, gato, conejo, etc
             $table->string('species', 50)->nullable();
 
+            $table->string('species_custom', 100)->nullable();
+
             // husky, pug, persa, etc
             $table->string('breed', 100)->nullable();
 

@@ -1,0 +1,101 @@
+info:
+  name: Create Booking - pet_grooming
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/v1/public-booking/bookings"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "organization_slug": "org-3",
+        "branch_slug": "principal",
+        "service_variant_id": 16,
+        "staff_member_id": 4,
+        "booking_date": "2026-07-29",
+        "booking_time": "12:00",
+        "mode": "presential",
+        "customer": {
+          "first_name": "Omar",
+          "last_name": "Antunez",
+          "email": "omar.lawliet90@gmail.com",
+          "phone": {
+            "number": "770 202 1345",
+            "internationalNumber": "+52 770 202 1345",
+            "nationalNumber": "770 202 1345",
+            "e164Number": "+527702021345",
+            "countryCode": "MX",
+            "dialCode": "+52"
+          },
+          "notes": "Es una prueba desde booking-publico de veterinaria",
+          "pet": {
+            "pet_name": "Rex",
+            "pet_species": "other",
+            "pet_species_custom": "Tiburon",
+            "pet_breed": "Azul",
+            "pet_birthdate": "2026-07-07",
+            "pet_gender": "female",
+            "pet_weight": 5,
+            "pet_weight_unit": "kg"
+          }
+        },
+        "website": "",
+        "form_time": 1784676329
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+examples:
+  - name: general
+    description: Payload para nichos generales
+    request:
+      url: "{{baseUrl}}/v1/public-booking/bookings"
+      method: POST
+      headers:
+        - name: Accept
+          value: application/json
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "organization_slug": "punto-de-calma",
+            "branch_slug": "principal",
+            "service_variant_id": 1,
+            "staff_member_id": 3,
+            "booking_date": "2026-07-24",
+            "booking_time": "09:30",
+            "customer": {
+              "first_name": "Omar",
+              "last_name": "Escobar",
+              "email": "omar.marcorp@gmail.com",
+              "phone": {
+                "number": "770 202 1345",
+                "internationalNumber": "+52 770 202 1345",
+                "nationalNumber": "770 202 1345",
+                "e164Number": "+527702021345",
+                "countryCode": "MX",
+                "dialCode": "+52"
+              },
+              "notes": "Es una prueba desde booking-publico"
+            }
+          }
+    response:
+      status: 200
+      statusText: OK
+      body:
+        type: text
+        data: ""

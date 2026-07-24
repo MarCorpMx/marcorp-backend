@@ -4,24 +4,57 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreContactMessageRequest;
-use Illuminate\Support\Str;
+
+
 use App\Models\Organization;
 use App\Models\ContactMessage;
+
 use App\Services\NotificationService;
+use App\Services\Organization\OrganizationPlanService;
+use App\Services\ContactMessageNotificationService;
+
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 
 class ContactMessageController extends Controller
 {
 
-    protected NotificationService $notificationService;
-
-    public function __construct(NotificationService $notificationService)
-    {
-        $this->notificationService = $notificationService;
-    }
+    public function __construct(
+        protected NotificationService $notificationService,
+        protected OrganizationPlanService $organizationPlanService,
+        protected ContactMessageNotificationService $contactMessageNotificationService
+    ) {}
 
     public function store(StoreContactMessageRequest $request)
     {
+
+        // Honeypot
+        if ($request->filled('website')) {
+            abort(
+                403,
+                'Solicitud inválida.'
+            );
+        }
+
+        // Human delay
+        $formTime = (int) $request->input('form_time');
+
+        if (
+            app()->environment('production')
+            //app()->environment('local')
+            &&
+            (
+                !$formTime
+                ||
+                now()->timestamp - $formTime < 3
+            )
+        ) {
+
+            abort(
+                429,
+                'Solicitud demasiado rápida.'
+            );
+        }
 
         // Validar que existe la organización
         $organization = Organization::query()
@@ -43,22 +76,19 @@ class ContactMessageController extends Controller
             ], 403);
         }
 
-        // Validar que tenga contratado Web (pendiente)
-        /*$hasWebPlan = $organization->subscriptions()
-            ->whereHas('plan', function ($q) {
-                $q->where('subsystem_code', 'web');
-            })
-            ->active()
-            ->exists();
+        // Validamos el plan
+        if (
+            !$this->organizationPlanService->isActiveSubscription(
+                $organization,
+                'web'
+            )
+        ) {
 
-        if (!$hasWebPlan) {
             return response()->json([
                 'ok' => false,
                 'message' => 'Esta organización no tiene habilitado el formulario de contacto.'
             ], 403);
-        }*/
-
-
+        }
 
         // Guardar mensaje en DB
         $contactMessage = ContactMessage::create([
@@ -95,9 +125,13 @@ class ContactMessageController extends Controller
             ),
         ]);
 
+        $this->contactMessageNotificationService->sendCreated(
+            $contactMessage
+        );
+
 
         // Enviar correo automático de NOTIFICACION INTERNA
-        /*try {
+        /* try {
             $this->notificationService->trigger(
                 'contact_internal_notification',
                 [

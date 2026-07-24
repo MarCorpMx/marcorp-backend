@@ -21,6 +21,24 @@ class StoreContactMessageRequest extends FormRequest
     public function rules(): array
     {
         return [
+
+            /*
+            |--------------------------------------------------------------------------
+            | Anti Spam
+            |--------------------------------------------------------------------------
+            */
+
+            'website' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+
+            'form_time' => [
+                'required',
+                'integer',
+            ],
+
             //'organization_slug' => 'required|exists:organizations,slug',
             'organization_slug' => 'required|string|max:150',
 

@@ -58,7 +58,7 @@ class PlanSubsystemFeatureSeeder extends Seeder
                     'schedule'  => ['enabled' => true, 'visible' => true], // no BLOQUEADO
                     'reminders' => ['enabled' => false, 'visible' => true, 'limit' => 3, 'limit_type' => 'quantity'], // BLOQUEADO  / 10–20 recordatorios / mes
                     'reports'   => ['enabled' => false, 'visible' => true], // Sin reportes
-                    'team'      => ['enabled' => false, 'visible' => true, 'limit' => 1, 'limit_type' => 'quantity'], // Sin equipo
+                    'team'      => ['enabled' => true, 'visible' => true, 'limit' => 1, 'limit_type' => 'quantity'], // Sin equipo
 
                     'settings' => ['enabled' => true],
                     'profile'           => ['enabled' => true],

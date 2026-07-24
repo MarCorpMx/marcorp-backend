@@ -1,0 +1,36 @@
+info:
+  name: POST Send Contact Form
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/v1/contact-messages"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "organization_slug": "rombi",
+        "source": "landing",
+        "first_name": "Omar",
+        "email": "omar.lawliet90@gmail.com",
+        "business_name": "El barto",
+        "message": "quiero mas informacion man",
+        "custom_fields": {
+          "business_niche": "barbershop"
+        },
+        "website": "",
+        "form_time": 1784755846
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

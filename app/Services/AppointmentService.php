@@ -10,12 +10,10 @@ use App\Models\StaffMember;
 use App\Models\ClientPet;
 use App\Services\AppointmentAvailabilityService;
 
-
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
-
 
 
 class AppointmentService
@@ -33,26 +31,16 @@ class AppointmentService
     | CREAR CITA
     |--------------------------------------------------------------------------
     */
+
     public function createAppointment(
         array $data,
         Organization $organization,
-        Client $client,
-        ?ClientPet $pet,
         StaffMember $staff,
         BranchServiceVariant $variant,
         array $options = []
     ): Appointment {
-        return DB::transaction(function () use ($data, $organization, $client, $pet, $staff, $variant, $options) {
 
-            // $timezone = $this->timezoneService->resolveBranchTimezone($variant->branch);
-            /*$range = $this->timezoneService->buildUtcRange(
-                $data['date'],
-                $data['time'],
-                $variant->duration_minutes,
-                $timezone
-            );
-            $start = $range['start_utc'];
-            $end = $range['end_utc'];*/
+        return DB::transaction(function () use ($data, $organization, $staff, $variant, $options) {
 
             $timezone = $data['timezone'];
 
@@ -88,17 +76,19 @@ class AppointmentService
                 ]);
             }
 
-            // Modalidad online
-            if (
-                $data['mode'] === 'online'
-                &&
-                empty($data['meeting_url'])
-            ) {
-                throw ValidationException::withMessages([
-                    'meeting_url' => [
-                        'Debes indicar un enlace para la sesión.'
-                    ]
-                ]);
+            // Modalidad online (por el momento solo pondremos enlace para el panel-admin)
+            if ($options['source'] === 'admin_panel') {
+                if (
+                    $data['mode'] === 'online'
+                    &&
+                    empty($data['meeting_url'])
+                ) {
+                    throw ValidationException::withMessages([
+                        'meeting_url' => [
+                            'Debes indicar un enlace para la sesión.'
+                        ]
+                    ]);
+                }
             }
 
             // Verificar si staff acepta online
@@ -146,19 +136,18 @@ class AppointmentService
                 );
             }
 
+            // Cliente
+            $client = $this->resolveClient(
+                $data,
+                $organization
+            );
 
-            // Cliente (public - crea cliente, admin - tiene cliente)
-            /*if (!empty($data['client_id'])) {
-                $client = Client::findOrFail($data['client_id']);
-            } else {
-                $client = $this->resolveClient($data, $organization);
-            }*/
-            // Verificar esta parte ya que se debe de crear el usuario si no existe y viene desde el booking-public
-            if ($options['source'] !== 'admin_panel') {
-                $client = $this->resolveClient($data, $organization);
-            }
-
-
+            // Mascota
+            $pet = $this->resolvePet(
+                $data,
+                $organization,
+                $client
+            );
 
 
             /*throw ValidationException::withMessages([
@@ -243,25 +232,171 @@ class AppointmentService
         });
     }
 
-    private function resolveClient(array $data, Organization $organization): Client
-    {
-        $client = Client::firstOrCreate(
-            [
-                'organization_id' => $organization->id,
-                'email' => $data['email']
-            ],
-            [
-                'first_name' => $data['first_name'],
-                'last_name' => $data['last_name'] ?? null,
-                'phone' => $data['phone'] ?? null
-            ]
-        );
 
-        if (!empty($data['phone'])) {
-            $client->update(['phone' => $data['phone']]);
+    private function resolveClient(
+        array $data,
+        Organization $organization
+    ): Client {
+
+        /*
+        |--------------------------------------------------------------------------
+        | Panel administrativo
+        |--------------------------------------------------------------------------
+        */
+        if (!empty($data['client_id'])) {
+
+            $client = Client::query()
+                ->where('id', $data['client_id'])
+                ->where('organization_id', $organization->id)
+                ->firstOrFail();
+
+            return $client;
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | Booking público
+        |--------------------------------------------------------------------------
+        */
+        $customer = $data['customer'];
+
+        $client = Client::firstOrCreate(
+
+            [
+                'organization_id' => $organization->id,
+                'email' => $customer['email'],
+            ],
+
+            [
+                'first_name' => $customer['first_name'],
+                'last_name'  => $customer['last_name'] ?? null,
+                'phone'      => $customer['phone'] ?? null,
+            ]
+
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Si el cliente ya existía actualizamos datos recientes
+        |--------------------------------------------------------------------------
+        */
+        $client->update([
+
+            'first_name' => $customer['first_name'],
+
+            'last_name' => $customer['last_name'] ?? null,
+
+            'phone' => $customer['phone'] ?? null,
+
+        ]);
+
         return $client;
+    }
+
+    private function resolvePet(
+        array $data,
+        Organization $organization,
+        Client $client
+    ): ?ClientPet {
+
+        /*
+        |--------------------------------------------------------------------------
+        | Si la organización no es veterinaria/pet grooming
+        |--------------------------------------------------------------------------
+        */
+        if ($organization->business_niche !== 'pet_grooming') {
+            return null;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Panel administrativo
+        |--------------------------------------------------------------------------
+        */
+        if (!empty($data['pet_id'])) {
+
+            return ClientPet::query()
+                ->where('id', $data['pet_id'])
+                ->where('organization_id', $organization->id)
+                ->where('client_id', $client->id)
+                ->firstOrFail();
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Booking público
+        |--------------------------------------------------------------------------
+        */
+        $petData = $data['customer']['pet'];
+
+        /*
+        |--------------------------------------------------------------------------
+        | Buscar si la mascota ya existe
+        |--------------------------------------------------------------------------
+        */
+        $pet = ClientPet::query()
+            ->where('organization_id', $organization->id)
+            ->where('client_id', $client->id)
+            ->where('name', $petData['pet_name'])
+            //->where('species', $petData['pet_species'])
+            //->where('species_custom', $petData['pet_species_custom'] ?? null)
+            ->first();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Crear mascota si no existe
+        |--------------------------------------------------------------------------
+        */
+        if (!$pet) {
+            $pet = ClientPet::create([
+
+                'organization_id' => $organization->id,
+
+                'client_id' => $client->id,
+
+                'name' => $petData['pet_name'],
+
+                'species' => $petData['pet_species'],
+
+                'species_custom' => $petData['pet_species_custom'] ?? null,
+
+                'breed' => $petData['pet_breed'] ?? null,
+
+                'birth_date' => $petData['pet_birthdate'] ?? null,
+
+                'gender' => $petData['pet_gender'] ?? null,
+
+                'weight' => $petData['pet_weight'] ?? null,
+
+                'weight_unit' => $petData['pet_weight_unit'] ?? 'kg',
+
+            ]);
+
+            return $pet;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Actualizar información más reciente
+        |--------------------------------------------------------------------------
+        */
+        $pet->update([
+
+            'species_custom' => $petData['pet_species_custom'] ?? null,
+
+            'breed' => $petData['pet_breed'] ?? null,
+
+            'birth_date' => $petData['pet_birthdate'] ?? null,
+
+            'gender' => $petData['pet_gender'] ?? null,
+
+            'weight' => $petData['pet_weight'] ?? null,
+
+            'weight_unit' => $petData['pet_weight_unit'] ?? 'kg',
+
+        ]);
+
+        return $pet;
     }
 
 

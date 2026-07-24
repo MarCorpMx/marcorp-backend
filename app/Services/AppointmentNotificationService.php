@@ -14,6 +14,7 @@ class AppointmentNotificationService
         protected NotificationService $notificationService,
         protected AppointmentTimezoneService $timezoneService,
         protected LocationService $locationService,
+        protected FeatureUsageService $featureUsageService,
     ) {}
 
     // Método para cargar relaciones
@@ -68,6 +69,7 @@ class AppointmentNotificationService
 
         return config('services.booking.front_url')
             . "/{$appointment->organization->slug}"
+            . "/{$appointment->branch->slug}"
             . "/manage?ref={$appointment->reference_code}";
     }
 
@@ -79,6 +81,7 @@ class AppointmentNotificationService
 
         return config('services.booking.front_url')
             . "/{$appointment->organization->slug}"
+            . "/{$appointment->branch->slug}"
             . "/result?token={$token}";
     }
 
@@ -227,6 +230,48 @@ class AppointmentNotificationService
 
         $manageUrl = $this->buildManageUrl($appointment);
 
+        // Inicio - quitar
+        Log::info('manageURL', ['url' => $manageUrl]);
+
+        if ($tokens) {
+
+            $confirmUrl =
+                $this->buildTokenUrl(
+                    $appointment,
+                    $tokens['confirm']->token
+                );
+
+            $cancelUrl =
+                $this->buildTokenUrl(
+                    $appointment,
+                    $tokens['cancel']->token
+                );
+
+            Log::info('TokensCorreoStaff', ['confirm' => $confirmUrl, 'cancel' => $cancelUrl]);
+        }
+        // Fin - quitar
+
+        // verificar el límite
+        try {
+
+            $this->featureUsageService->consume(
+                $organization,
+                'citas',
+                'reminders'
+            );
+        } catch (\RuntimeException $e) {
+
+            Log::info(
+                'Monthly reminder limit reached.',
+                [
+                    'organization_id' => $organization->id,
+                    'appointment_id' => $appointment->id,
+                ]
+            );
+
+            return;
+        }
+
 
 
         /*
@@ -264,6 +309,8 @@ class AppointmentNotificationService
 
                 recipientName: $client->first_name,
 
+                userId: $options['user_id'] ?? null,
+
                 notifiable: $appointment,
 
                 subsystemCode: 'citas'
@@ -275,6 +322,8 @@ class AppointmentNotificationService
         | INTERNO
         |--------------------------------------------------------------------------
         */
+
+        //return; // Luego lo quitamos, es para no gastarnos creditos
 
         if ($options['notify_internal'] ?? true) {
 
@@ -330,6 +379,8 @@ class AppointmentNotificationService
                 recipient: null,
 
                 recipientName: null,
+
+                userId: $options['user_id'] ?? null,
 
                 notifiable: $appointment,
 

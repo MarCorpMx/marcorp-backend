@@ -44,8 +44,29 @@ return [
     ],
 
     'rombi' => [
-        'front_url' => env('ROMBI_FRONT_URL'),
-        'front_principal_url' => env('ROMBI_FRONT_PRINCIPALPAGE_URL'),
+
+        'front_app_url' => env('ROMBI_APP_URL'),
+
+        'front_principal_url' => env('ROMBI_FRONT_URL'),
+
+        'support_url' => env('ROMBI_SUPPORT_URL'),
+
+        'facebook_url' => env('ROMBI_FACEBOOK_URL'),
+
+        'instagram_url' => env('ROMBI_INSTAGRAM_URL'),
+
+        'whatsapp_number' => env('ROMBI_WHATSAPP_NUMBER'),
+
+        'tagline' => env(
+            'ROMBI_TAGLINE',
+            'La forma inteligente de agendar'
+        ),
+
     ],
+
+    'marcorp' => [
+        'front_principal_url' => env('MARCORP_URL'),
+    ],
+
 
 ];

@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\PublicBooking\PublicBookingEntryController;
 use App\Http\Controllers\Api\PublicBooking\PublicBookingServicesController;
 use App\Http\Controllers\Api\PublicBooking\PublicBookingAvailabilityController;
 use App\Http\Controllers\Api\PublicBooking\PublicBookingTimeslotController;
+use App\Http\Controllers\Api\PublicBooking\PublicBookingController;
 
 
 // Publicos
@@ -434,7 +435,7 @@ Route::middleware(['auth:sanctum', 'organization', 'branch', 'subsystem'])->pref
 */
 
 Route::prefix('v1/public-booking')
-    ->middleware(['throttle:60,1'])
+    ->middleware(['throttle:60,1']) // Para PR 15, 1 -> 15 peticiones por minuto
     ->group(function () {
         /*
         |--------------------------------------------------------------------------
@@ -494,6 +495,18 @@ Route::prefix('v1/public-booking')
             'variants/{variant}/timeslots',
             [PublicBookingTimeslotController::class, 'timeslots']
         );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Booking creation
+        |--------------------------------------------------------------------------
+        */
+
+        Route::post(
+            'bookings',
+            [PublicBookingController::class, 'store']
+        );
+
     });
 
 
@@ -507,11 +520,8 @@ Route::prefix('v1/public')
     ->group(function () {
 
 
-        Route::get('/plans', [PublicPlansController::class, 'getPlans']);
-
-
-
-
+        // VERIFICAR SI ESTA RUTA SIRVE
+        Route::get('/plans', [PublicPlansController::class, 'getPlans']); // Verificar si este sirve *****
 
         /*
         |--------------------------------------------------------------------------

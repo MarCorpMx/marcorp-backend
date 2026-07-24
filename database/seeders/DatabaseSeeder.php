@@ -49,6 +49,7 @@ class DatabaseSeeder extends Seeder
             // Templates
             RombiMailTemplatesSeeder::class,
             BusinessMailTemplatesSeeder::class, // Templates generales 
+            InternalMailTemplatesSeeder::class, // Templates para marcorp y rombi (formularios de contacto)
             
             //GeneralMailTemplatesSeeder::class, // este es bueno (crea los templates generales)
             //PuntoDeCalmaMailTemplatesSeeder::class, // Necesita a la organizacion de Punto de Calma

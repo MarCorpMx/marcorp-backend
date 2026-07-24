@@ -19,34 +19,36 @@ class BusinessLayout
         ?Branch $branch = null
     ): string {
 
-        // Resolvemos el plan
-        $appointmentsPlan = null;
+        $showRombiBranding = true;
 
         if ($organization) {
 
-            $appointmentsPlan = $organization
+            $brandingPlans = $organization
                 ->organizationSubsystems()
                 ->with('plan', 'subsystem')
                 ->whereHas(
                     'subsystem',
-                    fn($q) => $q->where('key', 'citas')
+                    fn($q) => $q->whereIn('key', [
+                        'citas',
+                        'web',
+                    ])
                 )
-                ->first()?->plan;
-        }
+                ->get();
 
-        // Definir si debe mostrarse el brandig de rombi
-        $showRombiBranding = true;
+            foreach ($brandingPlans as $subscription) {
 
-        if ($appointmentsPlan) {
+                if (!in_array(
+                    $subscription->plan?->key,
+                    [
+                        'free',
+                        'basic',
+                    ]
+                )) {
 
-            $showRombiBranding = !in_array(
-                $appointmentsPlan->key,
-                [
-                    //'pro',
-                    'premium',
-                    'founder',
-                ]
-            );
+                    $showRombiBranding = false;
+                    break;
+                }
+            }
         }
 
 

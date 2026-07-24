@@ -55,7 +55,7 @@ class SendNotificationJob implements ShouldQueue
 
             unset($payload['_apply_notification_recipients']);
 
-            $mailService->sendTemplate(
+            $result = $mailService->sendTemplate(
                 $organization,
                 $branch,
                 $notification->template,
@@ -65,8 +65,19 @@ class SendNotificationJob implements ShouldQueue
             );
 
             $notification->update([
+
                 'status' => 'sent',
+
+                'subject' => $result['subject'],
+
+                'message' => $result['message'],
+
+                'provider' => $result['provider'],
+
+                'provider_message_id' => $result['provider_message_id'],
+
                 'sent_at' => now(),
+
             ]);
         } catch (\Exception $e) {
 

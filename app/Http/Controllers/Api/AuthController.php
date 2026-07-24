@@ -250,12 +250,10 @@ class AuthController extends Controller
                 ]
             );
 
-            // Enviar correos de bienvenida
+            // Enviar correo de confirmación de cuenta y notificación interna
             DB::afterCommit(function () use ($user, $organization, $subsystemCode, $verificationUrl) {
 
                 // Correo para cliente
-                $ROMBI_url = config('services.rombi.front_url');
-
                 $this->notificationService->trigger(
                     type: 'auth_welcome_user',
                     data: [
@@ -287,6 +285,7 @@ class AuthController extends Controller
                         branch: null,
                         recipient: trim($adminEmail),
                         recipientName: 'Admin',
+                        subsystemCode: $subsystemCode
                     );
                 }
             });

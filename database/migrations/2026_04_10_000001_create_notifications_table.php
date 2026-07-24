@@ -28,7 +28,6 @@ return new class extends Migration
             // =========================
             // SUBSYSTEM 
             // =========================
-            //$table->unsignedBigInteger('subsystem_id')->nullable();
             $table->foreignId('subsystem_id')
                 ->nullable()
                 ->constrained()

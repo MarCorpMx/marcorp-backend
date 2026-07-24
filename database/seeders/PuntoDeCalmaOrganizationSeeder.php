@@ -150,9 +150,14 @@ class PuntoDeCalmaOrganizationSeeder extends Seeder
             OrganizationNotificationSetting::updateOrCreate(
                 ['organization_id' => $organization->id],
                 [
-                    'notification_to' => [
+                    /*'notification_to' => [
                         'contacto@punto-de-calma.com',
+                    ],*/
+                    
+                    'notification_to' => [
+                        'omar.marcorp@gmail.com',
                     ],
+
                     'notification_bcc' => [
                         //'soporte@marcorp.mx',
                         //'psic.michellemtz@gmail.com'

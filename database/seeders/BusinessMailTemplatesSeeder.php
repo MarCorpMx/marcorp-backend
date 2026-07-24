@@ -28,38 +28,55 @@ class BusinessMailTemplatesSeeder extends Seeder
 
                 'name' => 'Default Contact Auto Reply',
 
-                'subject' => 'Gracias por contactar a {{organization_name}}',
+                'subject' => 'Hemos recibido tu mensaje',
 
                 'body' => '
 <h2>Hola {{first_name}},</h2>
 
 <p>
-Gracias por ponerte en contacto con <strong>{{organization_name}}</strong>.
+Gracias por contactar a <strong>{{organization_name}}</strong>.
 </p>
 
 <p>
-Hemos recibido tu mensaje y nuestro equipo lo revisará a la brevedad.
+Este correo confirma que hemos recibido correctamente tu mensaje.
 </p>
 
 {{#message}}
-<p style="margin-top:20px;">
-<strong>Tu mensaje:</strong>
+
+<div
+style="
+background:#f9fafb;
+border:1px solid #e5e7eb;
+border-radius:10px;
+padding:18px;
+margin:24px 0;
+">
+
+<p style="margin-top:0;">
+<strong>Tu mensaje</strong>
 </p>
 
-<p style="color:#555;">
+<p style="margin-bottom:0;white-space:pre-line;">
 {{message}}
 </p>
+
+</div>
+
 {{/message}}
 
-<p style="margin-top:20px;">
-Te responderemos lo antes posible.
+<p>
+En caso de ser necesario, nos pondremos en contacto contigo utilizando la información que proporcionaste.
+</p>
+
+<p>
+Gracias por tu interés.
 </p>
 
 <br>
 
 <p>
 Saludos,<br>
-<strong>Equipo {{organization_name}}</strong>
+<strong>{{organization_name}}</strong>
 </p>
 
 <hr>
@@ -67,25 +84,30 @@ Saludos,<br>
 <p style="font-size:12px;color:#888;">
 Este es un mensaje automático para confirmar la recepción de tu solicitud.
 </p>
-        ',
+',
 
                 'body_text' => '
 Hola {{first_name}}
 
 Gracias por contactar a {{organization_name}}.
 
-Hemos recibido tu mensaje y lo revisaremos pronto.
+Hemos recibido correctamente tu mensaje.
 
 {{#message}}
+
 Tu mensaje:
+
 {{message}}
+
 {{/message}}
 
-Te responderemos lo antes posible.
+En caso de ser necesario, nos pondremos en contacto contigo utilizando la información que proporcionaste.
+
+Gracias por tu interés.
 
 Saludos,
-Equipo {{organization_name}}
-        ',
+{{organization_name}}
+',
 
                 'is_active' => true,
             ]
@@ -110,16 +132,23 @@ Equipo {{organization_name}}
                 'subject' => 'Nuevo mensaje desde {{organization_name}}',
 
                 'body' => '
-<h2>Nuevo mensaje recibido</h2>
+                <h2>Nuevo mensaje recibido</h2>
 
 <p><strong>Organización:</strong> {{organization_name}}</p>
 
+<hr>
+
 <p><strong>Nombre:</strong> {{first_name}} {{last_name}}</p>
+
 <p><strong>Email:</strong> {{email}}</p>
 
 {{#phone}}
 <p><strong>Teléfono:</strong> {{phone}}</p>
 {{/phone}}
+
+{{#business_name}}
+<p><strong>Empresa:</strong> {{business_name}}</p>
+{{/business_name}}
 
 <p><strong>Asunto:</strong> {{subject}}</p>
 
@@ -127,13 +156,30 @@ Equipo {{organization_name}}
 <p><strong>Servicios:</strong> {{services}}</p>
 {{/services}}
 
+{{#custom_fields_html}}
+
 <hr>
 
-<p><strong>Mensaje:</strong></p>
+<h3>Información adicional</h3>
 
-<p>
+{{{custom_fields_html}}}
+
+{{/custom_fields_html}}
+
+<hr>
+
+<h3>Mensaje</h3>
+
+<div
+style="
+background:#f9fafb;
+border:1px solid #e5e7eb;
+border-radius:10px;
+padding:18px;
+white-space:pre-line;
+">
 {{message}}
-</p>
+</div>
         ',
 
                 'body_text' => '
@@ -144,13 +190,32 @@ Organización: {{organization_name}}
 Nombre: {{first_name}} {{last_name}}
 Email: {{email}}
 
+{{#phone}}
 Teléfono: {{phone}}
+{{/phone}}
+
+{{#business_name}}
+Empresa: {{business_name}}
+{{/business_name}}
 
 Asunto: {{subject}}
 
+{{#services}}
 Servicios: {{services}}
+{{/services}}
+
+{{#custom_fields_text}}
+
+Información adicional
+
+{{custom_fields_text}}
+
+{{/custom_fields_text}}
+
+----------------------------------------
 
 Mensaje:
+
 {{message}}
         ',
 

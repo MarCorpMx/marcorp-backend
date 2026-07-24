@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\RateLimiter;
 
+
 class OnboardingController extends Controller
 {
     /**
@@ -201,6 +202,7 @@ class OnboardingController extends Controller
             ]
         );
 
+
         try {
             app(NotificationService::class)->trigger(
                 type: 'auth_verify_email',
@@ -213,6 +215,7 @@ class OnboardingController extends Controller
                 recipient: $user->email,
                 recipientName: $user->first_name,
                 notifiable: $user,
+                subsystemCode: 'citas'
             );
         } catch (\Throwable $e) {
             Log::error('Error enviando verificación', [

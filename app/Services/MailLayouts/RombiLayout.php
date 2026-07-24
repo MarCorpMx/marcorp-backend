@@ -6,6 +6,22 @@ class RombiLayout
 {
     public static function render(string $content): string
     {
+        // Footer text   
+
+        $rombiUrl = config('services.rombi.front_principal_url')
+            . '?utm_source=rombi_mail&utm_medium=powered_by&utm_campaign=business_footer';
+
+        $rombiSupport = config('services.rombi.support_url');
+
+        $rombiFace = config('services.rombi.facebook_url');
+
+        $rombiInsta = config('services.rombi.instagram_url');
+
+        $rombiWhats = config('services.rombi.whatsapp_number');
+
+        $marcorpUrl = config('services.marcorp.front_principal_url');
+
+
         return '
             <html>
             <body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial, sans-serif;">
@@ -37,12 +53,29 @@ class RombiLayout
             © ' . date('Y') . ' ROMBI<br>
             La forma inteligente de agendar<br><br>
 
-            <span style="font-size:11px;color:#aaaaaa;">
-    Desarrollado por MarCorp
-    </span><br><br>
+           <span
+    style="
+        font-size:11px;
+        color:#aaaaaa;
+    "
+>
+    Producto desarrollado por
 
-            <a href="https://www.marcorp.mx" style="color:#10b981;text-decoration:none;">Sitio web</a> |
-            <a href="https://www.marcorp.mx/diamar/contacto" style="color:#10b981;text-decoration:none;">Soporte</a>
+    <a
+        href="' . $marcorpUrl . '"
+        style="
+            color:#666666;
+            text-decoration:none;
+            font-weight:600;
+        "
+    >
+        MarCorp
+    </a>
+</span>
+    <br><br>
+
+            <a href="' . $rombiUrl . '" style="color:#10b981;text-decoration:none;">Sitio web</a> |
+            <a href="' . $rombiSupport . '" style="color:#10b981;text-decoration:none;">Soporte</a>
 
             <br><br>
 
@@ -51,19 +84,19 @@ class RombiLayout
                 <tr>
 
                     <td style="padding:0 5px;">
-                        <a href="https://www.facebook.com/profile.php?id=61585221730768">
+                        <a href="' . $rombiFace . '">
                             <img src="https://cdn-icons-png.flaticon.com/24/733/733547.png" width="24" height="24" style="display:block;">
                         </a>
                     </td>
 
                     <td style="padding:0 5px;">
-                        <a href="https://www.instagram.com/marcorp_99">
+                        <a href="' . $rombiInsta . '">
                             <img src="https://cdn-icons-png.flaticon.com/24/733/733558.png" width="24" height="24" style="display:block;">
                         </a>
                     </td>
 
                     <td style="padding:0 5px;">
-                        <a href="https://wa.me/5217702021345">
+                        <a href="https://wa.me/' . $rombiWhats . '">
                             <img src="https://cdn-icons-png.flaticon.com/24/733/733585.png" width="24" height="24" style="display:block;">
                         </a>
                     </td>

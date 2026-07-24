@@ -39,6 +39,7 @@ class PublicBookingEntryController extends Controller
         $branches = Branch::query()
             ->where('organization_id', $organization->id)
             ->where('is_active', true)
+            ->where('locked_by_plan', false)
             ->get();
 
         $plan = $this->planService

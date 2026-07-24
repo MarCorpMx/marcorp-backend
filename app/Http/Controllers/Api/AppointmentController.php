@@ -260,8 +260,8 @@ class AppointmentController extends Controller
         $appointment = $this->appointmentService->createAppointment(
             data: $validated,
             organization: $organization,
-            client: $resultCreate['client'],
-            pet: $resultCreate['pet'],
+            //client: $resultCreate['client'],
+            //pet: $resultCreate['pet'],
             staff: $resultCreate['staff'],
             variant: $resultCreate['variant'],
             options: [

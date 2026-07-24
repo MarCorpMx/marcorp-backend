@@ -5,6 +5,7 @@ namespace App\Services;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
+
 use App\Models\Organization;
 use App\Models\Branch;
 use App\Models\NotificationTemplate;
@@ -62,7 +63,7 @@ class OrganizationMailService
         $settings,
         ?Organization $organization = null,
         ?NotificationTemplate $template = null
-    ): void {
+    ): array {
         $required = ['host', 'port', 'username', 'password'];
 
         foreach ($required as $field) {
@@ -81,18 +82,19 @@ class OrganizationMailService
             'timeout'    => null,
         ]);
 
-        Config::set('mail.from.address', $settings->from_address ?? config('mail.from.address'));
-        //Config::set('mail.from.name', $settings->from_name ?? config('mail.from.name'));
+
+
+        //Config::set('mail.from.address', $settings->from_address ?? config('mail.from.address'));
 
         $fromName = $settings->from_name ?? config('mail.from.name');
 
-        /*Log::info([
-            'provider' => $settings->provider,
-            'from_name' => $settings->from_name,
-            'layout_type' => $template?->layout_type,
+        /*Log::info('MAIL FROM DEBUG', [
             'organization' => $organization?->name,
+            'provider' => $settings->provider,
+            'db_from_name' => $settings->from_name,
+            'organization_name' => $organization?->name,
+            'final_from_name' => $fromName,
         ]);*/
-
 
         if ($settings->provider !== 'global') {
 
@@ -108,7 +110,16 @@ class OrganizationMailService
         }
 
 
-        Config::set('mail.from.name', $fromName);
+        //Config::set('mail.from.name', $fromName);
+
+        return [
+
+            'address' => $settings->from_address
+                ?? config('mail.from.address'),
+
+            'name' => $fromName,
+
+        ];
     }
 
     /**
@@ -130,7 +141,7 @@ class OrganizationMailService
         }, $content);
 
         // Reemplazo normal
-        $content = preg_replace_callback('/{{\s*(.*?)\s*}}/', function ($matches) use ($variables) {
+        /*$content = preg_replace_callback('/{{\s*(.*?)\s*}}/', function ($matches) use ($variables) {
 
             $key = $matches[1];
 
@@ -149,7 +160,68 @@ class OrganizationMailService
             }
 
             return (string) $value;
-        }, $content);
+        }, $content);*/
+
+        /*
+|--------------------------------------------------------------------------
+| Triple llaves {{{variable}}}
+| Inserta HTML sin escapar
+|--------------------------------------------------------------------------
+*/
+        $content = preg_replace_callback(
+            '/{{{\s*(.*?)\s*}}}/',
+            function ($matches) use ($variables) {
+
+                $key = trim($matches[1]);
+
+                if (!array_key_exists($key, $variables)) {
+                    return '';
+                }
+
+                $value = $variables[$key];
+
+                if (is_array($value)) {
+                    return implode(', ', $value);
+                }
+
+                if (!is_scalar($value)) {
+                    return '';
+                }
+
+                return (string) $value;
+            },
+            $content
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Variables normales {{variable}}
+        |--------------------------------------------------------------------------
+        */
+        $content = preg_replace_callback(
+            '/{{\s*(.*?)\s*}}/',
+            function ($matches) use ($variables) {
+
+                $key = trim($matches[1]);
+
+                if (!array_key_exists($key, $variables)) {
+                    return '';
+                }
+
+                $value = $variables[$key];
+
+                if (is_array($value)) {
+                    return implode(', ', $value);
+                }
+
+                if (!is_scalar($value)) {
+                    return '';
+                }
+
+                return e((string) $value);
+            },
+            $content
+        );
 
         return $content;
     }
@@ -193,7 +265,7 @@ class OrganizationMailService
         array|string|null $to = null,
         array $variables = [],
         bool $applyNotificationRecipients = false
-    ): void {
+    ): array {
 
         $isInternal = is_null($organization);
         $orgLabel = $organization?->slug ?? 'system';
@@ -298,8 +370,7 @@ class OrganizationMailService
 
             try {
 
-                //$this->configureMailer($settings);
-                $this->configureMailer(
+                $from = $this->configureMailer(
                     $settings,
                     $organization,
                     $template
@@ -320,23 +391,47 @@ class OrganizationMailService
                     $replyToEmail = $variables['email'];
                 }
 
-                $mail->send(new class($subject, $bodyHtml, $bodyText, $replyToEmail) extends \Illuminate\Mail\Mailable {
+                $mail->send(new class(
+                    $subject,
+                    $bodyHtml,
+                    $bodyText,
+                    $replyToEmail,
+                    $from['address'],
+                    $from['name']
+                ) extends \Illuminate\Mail\Mailable {
 
                     public $subjectLine;
                     public $htmlContent;
                     public $textContent;
                     public $replyToEmail;
 
-                    public function __construct($subject, $html, $text, $replyToEmail = null)
-                    {
+                    public $fromAddress;
+                    public $fromName;
+
+                    public function __construct(
+                        $subject,
+                        $html,
+                        $text,
+                        $replyToEmail = null,
+                        $fromAddress = null,
+                        $fromName = null
+                    ) {
                         $this->subjectLine = $subject;
                         $this->htmlContent = $html;
                         $this->textContent = $text;
                         $this->replyToEmail = $replyToEmail;
+
+                        $this->fromAddress = $fromAddress;
+                        $this->fromName = $fromName;
                     }
 
                     public function build()
                     {
+                        $this->from(
+                            $this->fromAddress,
+                            $this->fromName
+                        );
+
                         $this->subject($this->subjectLine)
                             ->html($this->htmlContent)
                             ->text('emails.raw-text', [
@@ -351,12 +446,23 @@ class OrganizationMailService
                     }
                 });
 
-                Log::info(
+                /*Log::info(
                     "Mail sent successfully using provider '{$settings->provider}' for '{$orgLabel}' to: "
                         . implode(', ', $to)
-                );
+                );*/
 
-                return;
+                return [
+
+                    'provider' => $settings->provider,
+
+                    'provider_message_id' => null, // luego lo veremos ya que se necesita implemenytar una SDK - API para conectar
+
+                    'subject' => $subject,
+
+                    'message' => $bodyHtml,
+
+                ];
+
             } catch (\Exception $e) {
 
                 Log::warning(

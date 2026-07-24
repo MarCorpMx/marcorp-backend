@@ -6,6 +6,8 @@ use App\Models\Notification;
 use App\Models\NotificationRule;
 use App\Models\Organization;
 use App\Models\Branch;
+use App\Models\User;
+
 use Illuminate\Support\Facades\Log;
 
 
@@ -16,7 +18,7 @@ class NotificationService
 {
     public function __construct(
         protected OrganizationMailService $mailService,
-        protected SubsystemResolver $subsystemResolver
+        protected SubsystemResolver $subsystemResolver,
     ) {}
 
     public function trigger(
@@ -26,6 +28,9 @@ class NotificationService
         ?Branch $branch = null,
         ?string $recipient,
         ?string $recipientName = null,
+
+        $userId = null,
+
         $notifiable = null,
         ?string $subsystemCode = null,
         bool $applyNotificationRecipients = false
@@ -48,12 +53,18 @@ class NotificationService
             throw new \Exception("Subsystem '{$subsystemCode}' not found or inactive.");
         }
 
+
         $notification = new Notification([
             'organization_id' => $organization?->id,
-            
+
             'branch_id' => $branch?->id,
-            
+
             'subsystem_id'    => $subsystemId,
+
+            /*'user_id' => $notifiable instanceof User
+                ? $notifiable->id
+                : null,*/
+            'user_id' => $userId,
 
             'type'            => $type,
             'event_key'       => $this->buildEventKey($type, $notifiable),
@@ -76,7 +87,9 @@ class NotificationService
         if ($notifiable) {
             $notification->notifiable()->associate($notifiable);
         }
+
         $notification->save();
+
 
         // 2. Envío inmediato (MVP)
         SendNotificationJob::dispatch($notification->id)

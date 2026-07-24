@@ -205,7 +205,7 @@ class InternalOrganizationsSeeder extends Seeder
                         'soporte@marcorp.mx',
                     ],
                     'notification_bcc' => [
-                        $mailMarcorp,
+                        //$mailMarcorp,
                     ],
                     'auto_reply_enabled' => false,
                     'emergency_footer_enabled' => false,

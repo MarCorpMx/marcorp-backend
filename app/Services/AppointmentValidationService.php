@@ -15,9 +15,49 @@ use App\Models\Branch;
 class AppointmentValidationService
 {
 
-    public function validatePublicCreate()
-    {
-        // FALTAN VALIDACIONES PARA BOOKING-PUBLIC
+    public function validatePublicCreate(
+        Organization $organization,
+        Branch $branch,
+        array $data
+    ): array {
+
+        $staff = $this->validateStaff(
+            $organization,
+            $branch,
+            $data['staff_member_id']
+        );
+
+        $variant = $this->validateVariant(
+            $organization,
+            $branch,
+            $data['service_variant_id']
+        );
+
+        $this->validateStaffCanProvideVariant(
+            $staff,
+            $variant
+        );
+
+        $this->validateMode(
+            $variant,
+            $data['mode']
+        );
+
+        $pet = $this->validatePublicPet(
+            $organization,
+            $data
+        );
+
+        return [
+            'client' => null,
+
+            'staff' => $staff,
+
+            'variant' => $variant,
+
+            'pet' => $pet,
+
+        ];
     }
 
     public function validateAdminReschedule()
@@ -129,6 +169,7 @@ class AppointmentValidationService
             ->where('organization_id', $organization->id)
             ->where('branch_id', $branch->id)
             ->where('active', true)
+            //->where('online_booking_enabled', true)
             ->first();
 
         if (!$variant) {
@@ -166,6 +207,27 @@ class AppointmentValidationService
             abort(
                 422,
                 'El profesional no tiene asignado este servicio'
+            );
+        }
+    }
+
+    private function validateMode(
+        BranchServiceVariant $variant,
+        string $mode
+    ): void {
+
+        if (
+            $variant->mode === 'hybrid'
+        ) {
+            return;
+        }
+
+        if (
+            $variant->mode !== $mode
+        ) {
+            abort(
+                422,
+                'La modalidad seleccionada no es válida.'
             );
         }
     }
@@ -209,6 +271,31 @@ class AppointmentValidationService
         }
 
         return $pet;
-        
+    }
+
+    // Valida datos de la mascota en booking-public
+    private function validatePublicPet(
+        Organization $organization,
+        array $data
+    ): ?array {
+
+        if (
+            $organization->business_niche !== 'pet_grooming'
+        ) {
+
+            return null;
+        }
+
+        if (
+            empty($data['customer']['pet'])
+        ) {
+
+            abort(
+                422,
+                'Debes proporcionar la información de la mascota.'
+            );
+        }
+
+        return $data['customer']['pet'];
     }
 }

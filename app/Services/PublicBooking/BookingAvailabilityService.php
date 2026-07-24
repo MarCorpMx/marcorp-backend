@@ -193,7 +193,18 @@ class BookingAvailabilityService
             abort(404);
         }
 
-        return $this->generateTimeSlots(
+        // Cuando se consultan los horarios de un solo staff
+        if ($staffMemberId) {
+
+            return $this->generateStaffTimeSlots(
+                $staffMembers->first(),
+                $variant,
+                $date
+            );
+        }
+
+        // Consulta de horarios de cualquier staff
+        return $this->generateAnyStaffTimeSlots(
             $staffMembers,
             $variant,
             $date
@@ -201,7 +212,115 @@ class BookingAvailabilityService
     }
 
     // para las horas man
-    private function generateTimeSlots(
+    private function generateStaffTimeSlots(
+        StaffMember $staff,
+        BranchServiceVariant $variant,
+        Carbon $date
+    ): array {
+
+        $slots = [];
+
+        $settings = $staff->agendaSettingForBranch(
+            $variant->branch_id
+        );
+
+
+        $appointmentDuration =
+            $variant->duration_minutes;
+
+
+        $breakBetweenAppointments =
+            $settings?->break_between_appointments
+            ?? 0;
+
+        $slotInterval =
+            $settings?->appointment_duration
+            ?? $appointmentDuration;
+
+        $minimumNotice = $slotInterval;
+
+        $schedule = StaffMemberSchedule::query()
+            ->where('staff_member_id', $staff->id)
+            ->where('branch_id', $variant->branch_id)
+            ->where('day_of_week', $date->dayOfWeek)
+            ->where('is_active', true)
+            ->first();
+
+        if (!$schedule) {
+            return [];
+        }
+
+        //$branchTimezone = $variant->branch->timezone;
+        $branchTimezone = $this->resolveTimezone($variant);
+
+        $start = Carbon::parse(
+            $date->toDateString() . ' ' . $schedule->start_time,
+            $branchTimezone
+        );
+
+        $end = Carbon::parse(
+            $date->toDateString() . ' ' . $schedule->end_time,
+            $branchTimezone
+        );
+
+
+        while (
+            $start->copy()
+            ->addMinutes($appointmentDuration)
+            ->lte($end)
+        ) {
+
+            // Si la fecha es hoy...
+            if ($date->isToday($branchTimezone)) {
+
+                $cutoff = now($branchTimezone)
+                    ->addMinutes($minimumNotice);
+
+                if ($start->lt($cutoff)) {
+
+                    $start->addMinutes($slotInterval);
+
+                    continue;
+                }
+            }
+
+            $slotEnd = $start
+                ->copy()
+                ->addMinutes($appointmentDuration);
+
+            $busyUntil = $slotEnd
+                ->copy()
+                ->addMinutes($breakBetweenAppointments);
+
+
+            $available = $this->appointmentAvailability
+                ->isStaffAvailable(
+                    $staff->id,
+                    $variant->branch_id,
+                    $start->copy()->utc(),
+                    $busyUntil->copy()->utc()
+                );
+
+
+            $slots[] = [
+
+                'staff_member_id' => $staff->id,
+                
+                'time' => $start->format('H:i'),
+
+                'available' => $available
+
+            ];
+
+            $start->addMinutes(
+                $slotInterval
+            );
+        }
+
+        return $slots;
+    }
+
+    private function generateAnyStaffTimeSlots(
         Collection $staffMembers,
         BranchServiceVariant $variant,
         Carbon $date
@@ -211,96 +330,30 @@ class BookingAvailabilityService
 
         foreach ($staffMembers as $staff) {
 
-            $settings = $staff->agendaSettingForBranch(
-                $variant->branch_id
+            $staffSlots = $this->generateStaffTimeSlots(
+                $staff,
+                $variant,
+                $date
             );
 
-
-            $appointmentDuration =
-                $variant->duration_minutes;
-
-            $slotInterval =
-                $settings?->appointment_duration
-                ?? $appointmentDuration;
-
-            $breakBetweenAppointments =
-                $settings?->break_between_appointments
-                ?? 0;
-
-            $schedule = StaffMemberSchedule::query()
-                ->where('staff_member_id', $staff->id)
-                ->where('branch_id', $variant->branch_id)
-                ->where('day_of_week', $date->dayOfWeek)
-                ->where('is_active', true)
-                ->first();
-
-            if (!$schedule) {
-                continue;
-            }
-
-            $branchTimezone = $variant->branch->timezone;
-
-            $start = Carbon::parse(
-                $date->toDateString() . ' ' . $schedule->start_time,
-                $branchTimezone
+            $slots = array_merge(
+                $slots,
+                $staffSlots
             );
-
-            $end = Carbon::parse(
-                $date->toDateString() . ' ' . $schedule->end_time,
-                $branchTimezone
-            );
-
-
-            /*dump([
-                'branch_timezone' => $branchTimezone,
-
-                'start_local' => $start->toDateTimeString(),
-                'start_local_tz' => $start->timezoneName,
-
-                'start_utc' => $start->copy()->utc()->toDateTimeString(),
-
-                'end_local' => $end->toDateTimeString(),
-                'end_local_tz' => $end->timezoneName,
-
-                'end_utc' => $end->copy()->utc()->toDateTimeString(),
-            ]);*/
-
-            while (
-                $start->copy()
-                ->addMinutes($appointmentDuration)
-                ->lte($end)
-            ) {
-
-                $slotEnd = $start
-                    ->copy()
-                    ->addMinutes($appointmentDuration);
-
-
-                $available = $this->appointmentAvailability
-                    ->isStaffAvailable(
-                        $staff->id,
-                        $variant->branch_id,
-                        $start->copy()->utc(),
-                        $slotEnd->copy()->utc()
-                    );
-
-                $slots[] = [
-
-                    'time' => $start->format('H:i'),
-
-                    'available' => $available
-
-                ];
-
-                $start->addMinutes(
-                    $slotInterval
-                );
-            }
         }
 
         return collect($slots)
-            ->unique('time')
-            ->sortBy('time')
+            ->groupBy('time')
+            ->map(function ($items) {
+
+                return [
+
+                    'time' => $items->first()['time'],
+
+                    'available' => $items->contains('available', true)
+
+                ];
+            })
             ->values()
             ->all();
     }
