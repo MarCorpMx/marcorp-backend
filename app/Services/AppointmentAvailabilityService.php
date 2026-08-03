@@ -91,6 +91,7 @@ class AppointmentAvailabilityService
         int $branchId,
         Carbon $startUtc,
         Carbon $endUtc,
+        ?int $ignoreAppointmentId = null,
         ?int $ignoreBlockId = null,
         bool $strictAvailability = true
     ): void {
@@ -150,7 +151,7 @@ class AppointmentAvailabilityService
         | UTC vs UTC
         |
         */
-        $appointmentConflict =
+        /*$appointmentConflict =
             Appointment::query()
             ->where('staff_member_id', $staffId)
             ->where('branch_id', $branchId)
@@ -169,6 +170,39 @@ class AppointmentAvailabilityService
                 '>',
                 $startUtc
             )
+            ->exists();*/
+
+        $appointmentConflict =
+            Appointment::query()
+
+            ->where('staff_member_id', $staffId)
+
+            ->where('branch_id', $branchId)
+
+            ->when(
+                $ignoreAppointmentId,
+                fn($q) =>
+                $q->where('id', '!=', $ignoreAppointmentId)
+            )
+
+            ->whereIn('status', [
+                'pending',
+                'confirmed',
+                'rescheduled'
+            ])
+
+            ->where(
+                'start_datetime',
+                '<',
+                $endUtc
+            )
+
+            ->where(
+                'end_datetime',
+                '>',
+                $startUtc
+            )
+
             ->exists();
 
         if ($appointmentConflict) {
@@ -408,5 +442,34 @@ class AppointmentAvailabilityService
                 );
             }
         }
+    }
+
+    /*
+|--------------------------------------------------------------------------
+| VALIDAR REAGENDADO
+|--------------------------------------------------------------------------
+*/
+    public function validateRescheduleOrFail(
+        Appointment $appointment,
+        Carbon $newStartUtc,
+        Carbon $newEndUtc,
+        bool $strictAvailability = true
+    ): void {
+
+        $this->validateOrFail(
+
+            staffId: $appointment->staff_member_id,
+
+            branchId: $appointment->branch_id,
+
+            startUtc: $newStartUtc,
+
+            endUtc: $newEndUtc,
+
+            ignoreAppointmentId: $appointment->id,
+
+            strictAvailability: $strictAvailability
+
+        );
     }
 }

@@ -269,6 +269,7 @@ class AppointmentController extends Controller
                 'source' => 'admin_panel',
                 'with_tokens' => false, // admin no necesita tokens
                 'user_id' => $request->user()->id,
+                'origin' => 'admin_panel',
                 'note' => $validated['notes'] ?? null,
                 'send_notifications' => true,
                 'notify_client' => true,

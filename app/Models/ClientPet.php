@@ -15,6 +15,7 @@ class ClientPet extends Model
 
         'name',
         'species',
+        'species_custom',
         'breed',
         'gender',
 

@@ -19,8 +19,8 @@ http:
         "branch_slug": "principal",
         "service_variant_id": 16,
         "staff_member_id": 4,
-        "booking_date": "2026-07-29",
-        "booking_time": "12:00",
+        "booking_date": "2026-08-03",
+        "booking_time": "11:00",
         "mode": "presential",
         "customer": {
           "first_name": "Omar",

@@ -31,6 +31,10 @@ class PublicBookingBranchResource extends JsonResource
 
             'is_primary' => (bool) $this->is_primary,
 
+            'is_active' => (bool) $this->is_active, 
+            
+            'locked_by_plan' => (bool) $this->locked_by_plan, 
+
 
             /*
             |--------------------------------------------------------------------------

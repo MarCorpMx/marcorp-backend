@@ -400,10 +400,6 @@ class AppointmentService
     }
 
 
-
-
-
-
     /*
     |--------------------------------------------------------------------------
     | CONFIRMAR CITA
@@ -412,7 +408,8 @@ class AppointmentService
     public function confirm(
         Appointment $appointment,
         array $data = [],
-        string $source = 'admin'
+        string $source = 'admin',
+        bool $sendNotifications = true
     ): Appointment {
         $appointment->update(['status' => 'confirmed']);
 
@@ -425,7 +422,12 @@ class AppointmentService
                 : ($data['reason'] ?? 'Cita confirmada desde panel')
         );
 
-        $this->notificationService->sendConfirmed($appointment);
+        if ($sendNotifications) {
+            if ($source === 'admin') {
+                $source = 'admin_panel';
+            }
+            $this->notificationService->sendConfirmed($appointment, $source);
+        }
 
         return $appointment;
     }
@@ -438,28 +440,76 @@ class AppointmentService
     public function cancel(
         Appointment $appointment,
         array $data = [],
-        string $source = 'admin'
+        string $source = 'admin',
+        bool $sendNotifications = true
     ): Appointment {
         // $sourse => admin | client | email
 
-        $appointment->update(['status' => 'cancelled']);
+
+        $historyNote = match ($source) {
+
+            'client' => "Motivo: {$data['reason']}" .
+                (!empty($data['note'])
+                    ? "\n\nComentario:\n{$data['note']}"
+                    : ''),
+
+            'admin' => $data['reason']
+                ?? 'Cita cancelada desde panel de administrador',
+
+            'email' => 'Cita cancelada desde enlace de correo.',
+
+            default => 'Cita cancelada.',
+        };
+
+        $appointment->update([
+
+            'status' => 'cancelled',
+
+            'cancelled_at' => now(),
+
+            'cancelled_by' => $data['user_id'] ?? null,
+
+            'cancellation_source' => $source,
+
+            'cancellation_reason' => match ($source) {
+
+                'admin' => $data['reason'] ?? null,
+
+                'client' => $data['reason'] ?? null,
+
+                'email' =>
+                'La cita fue cancelada por el establecimiento. Si necesitas más información, comunícate directamente con nosotros.',
+
+                default => null,
+            },
+
+        ]);
 
         $this->tokenService->revoke($appointment);
 
-        $note = match ($source) {
+        /*$note = match ($source) {
             'email' => 'Cita cancelada desde enlace de correo',
             'client' => $data['reason'] ?? 'Cita cancelada por el cliente',
-            default => $data['reason'] ?? 'Cita cancelada desde panel',
-        };
+            default => $data['reason'] ?? 'Cita cancelada desde panel de administrador',
+        };*/
 
         $this->noteService->create(
             $appointment,
             $data['user_id'] ?? null,
-            $source === 'client' ? 'client_cancellation' : 'cancellation',
-            $note
+            $source === 'client'
+                ? 'client_cancellation'
+                : 'cancellation',
+            $historyNote
         );
 
-        $this->notificationService->sendCancelled($appointment, $note, $source);
+        if ($sendNotifications) {
+            $this->notificationService->sendCancelled(
+                $appointment,
+                $historyNote,
+                $source,
+                $data['user_id'] ?? null
+            );
+        }
 
         return $appointment;
     }
@@ -472,69 +522,213 @@ class AppointmentService
     public function reschedule(
         Appointment $appointment,
         array $data,
-        string $source = 'client'
+        string $source = 'client',
+        bool $sendNotifications = true
     ): Appointment {
 
-        $variant = $appointment->branchServiceVariant;
-
-        $timezone = $this->timezoneService->resolveBranchTimezone($variant->branch);
-
-        $range = $this->timezoneService->buildUtcRange(
-            $data['date'],
-            $data['time'],
-            $variant->duration_minutes,
-            $timezone
-        );
-
-        $newStart = $range['start_utc'];
-        $newEnd = $range['end_utc'];
-
-        //$newStart = Carbon::parse($data['date'] . ' ' . $data['time']);
-        //$newEnd = $newStart->copy()->addMinutes($variant->duration_minutes);
-
-        // No pasado
-        if ($newStart->lessThan(now())) {
-            abort(422, 'No se puede reagendar a una fecha pasada');
-        }
-
-        // Conflictos (excluyendo la misma cita)
-        $conflict = Appointment::where('staff_member_id', $appointment->staff_member_id)
-            ->where('id', '!=', $appointment->id)
-            ->whereIn('status', ['pending', 'confirmed'])
-            ->where('start_datetime', '<', $newEnd)
-            ->where('end_datetime', '>', $newStart)
-            ->exists();
-
-        if ($conflict) {
-            abort(409, 'Este horario ya fue reservado');
-        }
-
-        // Guardar fecha anterior
-        $oldDate = $appointment->start_datetime->copy();
-
-        // Update
-        $appointment->update([
-            'start_datetime' => $newStart,
-            'end_datetime' => $newEnd,
-            'status' => 'rescheduled'
-        ]);
-
-        // Nota
-        $noteText = $this->noteService->buildRescheduleNote($data, $oldDate, $newStart);
-
-        $this->noteService->create(
+        return DB::transaction(function () use (
             $appointment,
-            $data['user_id'] ?? null,
-            $source === 'client' ? 'client_reschedule' : 'reschedule',
-            $noteText
-        );
+            $data,
+            $source,
+            $sendNotifications
+        ) {
 
-        // Tokens (revocar + regenerar)
-        $tokens = $this->tokenService->generate($appointment);
 
-        // Notificaciones
-        $this->notificationService->sendRescheduled($appointment, $noteText, $oldDate, $tokens, $source);
+            $variant = $appointment->branchServiceVariant;
 
-        return $appointment;
+            $timezone = $this->timezoneService
+                ->resolveBranchTimezone($variant->branch);
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Construir nuevo rango UTC
+            |--------------------------------------------------------------------------
+            */
+            $range = $this->timezoneService->buildUtcRange(
+                $data['booking_date'],
+                $data['booking_time'],
+                $variant->duration_minutes,
+                $timezone
+            );
+
+            /*Log::info([
+                'range_start' => $range['start_utc']->toDateTimeString(),
+                'range_tz'    => $range['start_utc']->getTimezone()->getName(),
+            ]);*/
+
+            $newStart = $range['start_utc'];
+            $newEnd   = $range['end_utc'];
+
+            /*Log::info([
+                'booking_date' => $data['booking_date'],
+                'booking_time' => $data['booking_time'],
+                'timezone' => $timezone,
+                'local' => $this->timezoneService->buildLocalDatetime(
+                    $data['booking_date'],
+                    $data['booking_time']
+                ),
+                'utc' => $range['start_utc']->toDateTimeString(),
+            ]);*/
+
+            /*
+            |--------------------------------------------------------------------------
+            | No permitir reagendar al pasado
+            |--------------------------------------------------------------------------
+            */
+            if ($newStart->lt(now()->utc())) {
+
+                throw ValidationException::withMessages([
+                    'booking_date' => [
+                        'No puedes reagendar una cita a una fecha pasada.'
+                    ]
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Validar disponibilidad
+            |--------------------------------------------------------------------------
+            |
+            | Admin:
+            |  - Puede reagendar fuera del horario laboral.
+            |
+            | Cliente:
+            |  - Debe respetar disponibilidad completa.
+            |--------------------------------------------------------------------------
+            */
+
+            $this->availabilityService->validateOrFail(
+
+                staffId: $appointment->staff_member_id,
+
+                branchId: $appointment->branch_id,
+
+                startUtc: $newStart,
+
+                endUtc: $newEnd,
+
+                ignoreAppointmentId: $appointment->id,
+
+                ignoreBlockId: null,
+
+                strictAvailability: $source !== 'admin'
+
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | Fecha anterior
+            |--------------------------------------------------------------------------
+            */
+
+            $oldStart = $appointment->start_datetime->copy();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Construir nota historial
+            |--------------------------------------------------------------------------
+            */
+
+            $oldLocal = $appointment
+                ->start_datetime
+                ->copy()
+                ->setTimezone($timezone);
+
+            $newLocal = $newStart
+                ->copy()
+                ->setTimezone($timezone);
+
+            $historyNote = "Horario anterior: "
+                . $oldLocal->format('d/m/Y H:i')
+                . "\nNuevo horario: "
+                . $newLocal->format('d/m/Y H:i')
+                . "\n\nMotivo: {$data['reason']}";
+
+
+            if (!empty($data['note'])) {
+
+                $historyNote .= "\n\nComentario:\n{$data['note']}";
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Actualizar cita
+            |--------------------------------------------------------------------------
+            */
+
+            /*Log::info([
+                'newStart' => $newStart->toDateTimeString(),
+                'newStart_tz' => $newStart->getTimezone()->getName(),
+            ]);*/
+
+            $appointment->update([
+
+                'start_datetime'      => $newStart,
+
+                'end_datetime'        => $newEnd,
+
+                'status'              => 'rescheduled',
+
+                'rescheduled_at'      => now(),
+
+                'rescheduled_source'  => $source,
+
+                'rescheduled_by'      => $data['user_id'] ?? null,
+
+                'reschedule_reason'   => $data['reason'],
+
+            ]);
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Nota historial
+            |--------------------------------------------------------------------------
+            */
+
+            $this->noteService->create(
+
+                appointment: $appointment,
+
+                userId: $data['user_id'] ?? null,
+
+                type: $source === 'client'
+                    ? 'client_reschedule'
+                    : 'staff_reschedule',
+
+                note: $historyNote
+
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | Regenerar tokens
+            |--------------------------------------------------------------------------
+            */
+
+            $this->tokenService->revoke($appointment);
+
+            $tokens = $this->tokenService->generate($appointment);
+
+            /*
+            |--------------------------------------------------------------------------
+            | Notificaciones
+            |--------------------------------------------------------------------------
+            */
+
+            if ($sendNotifications) {
+
+                $this->notificationService->sendRescheduled(
+                    appointment: $appointment,
+                    note: $historyNote,
+                    tokens: $tokens,
+                    source: $source,
+                    userId: $data['user_id'] ?? null
+                );
+            }
+
+            return $appointment;
+        });
     }
 }

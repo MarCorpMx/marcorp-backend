@@ -16,6 +16,7 @@ class Notification extends Model
         // 'notifiable_type',
 
         'user_id',
+        'origin',
 
         'type',
         'event_key',

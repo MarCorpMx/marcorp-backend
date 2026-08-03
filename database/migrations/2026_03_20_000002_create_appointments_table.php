@@ -109,11 +109,17 @@ return new class extends Migration
                 'no_show'
             ])->default('pending');
 
-            $table->string('rescheduled_by', 30)->nullable();
-            $table->string('rescheduled_source', 30)->nullable();
+            // Reagendar
+            //$table->string('rescheduled_by', 30)->nullable();
+            $table->foreignId('rescheduled_by')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
             $table->timestamp('rescheduled_at')->nullable();
+            $table->string('rescheduled_source', 30)->nullable();
+            $table->text('reschedule_reason')->nullable();
 
-
+            // Cancelar
             $table->foreignId('cancelled_by')
                 ->nullable()
                 ->constrained('users')

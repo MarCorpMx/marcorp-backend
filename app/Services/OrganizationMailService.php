@@ -446,10 +446,10 @@ class OrganizationMailService
                     }
                 });
 
-                /*Log::info(
+                Log::info(
                     "Mail sent successfully using provider '{$settings->provider}' for '{$orgLabel}' to: "
                         . implode(', ', $to)
-                );*/
+                );
 
                 return [
 

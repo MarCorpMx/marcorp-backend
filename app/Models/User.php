@@ -16,55 +16,106 @@ class User extends Authenticatable implements MustVerifyEmail
      * Los atributos que se pueden asignar masivamente.
      */
     protected $fillable = [
+
+        /*
+        |--------------------------------------------------------------------------
+        | Identidad
+        |--------------------------------------------------------------------------
+        */
+
         'name',
         'username',
         'first_name',
         'last_name',
+        'job_title',
+        'avatar_url',
         'email',
-        'password',
         'phone',
-        'address',
-        'status',
-        'subsystem_id',
 
-        // Legal
+        /*
+        |--------------------------------------------------------------------------
+        | Seguridad
+        |--------------------------------------------------------------------------
+        */
+
+        'password',
+        'status',
+        'is_super_admin',
+        'last_login_at',
+        'email_verified_at',
+        'last_verification_sent_at',
+
+        /*
+        |--------------------------------------------------------------------------
+        | Preferencias
+        |--------------------------------------------------------------------------
+        */
+
+        'language',
+        'timezone',
+        'date_format',
+        'time_format',
+        'theme',
+
+        /*
+        |--------------------------------------------------------------------------
+        | Dirección
+        |--------------------------------------------------------------------------
+        */
+
+        'address',
+
+        /*
+        |--------------------------------------------------------------------------
+        | Legal
+        |--------------------------------------------------------------------------
+        */
+
         'accepted_terms',
         'accepted_terms_at',
         'accepted_terms_ip',
         'legal_version',
 
-        // Marketing
+        /*
+        |--------------------------------------------------------------------------
+        | Marketing
+        |--------------------------------------------------------------------------
+        */
+
         'accept_marketing',
         'accept_marketing_at',
         'accept_marketing_ip',
+
     ];
 
     /**
      * Los atributos que deben ocultarse en serialización.
      */
     protected $hidden = [
-        //'password',
-        'email_verified_at' => 'datetime',
-        'last_verification_sent_at' => 'datetime',
-        'phone' => 'array',
-        'address' => 'array',
-        'last_login_at' => 'datetime',
-
-        'accepted_terms' => 'boolean',
-        'accepted_terms_at' => 'datetime',
-
-        'accept_marketing' => 'boolean',
-        'accept_marketing_at' => 'datetime',
-
+        'password',
+        'remember_token',
     ];
 
     /**
      * Casts de atributos.
      */
     protected $casts = [
+
+        'password' => 'hashed',
+
+        'email_verified_at' => 'datetime',
+        'last_verification_sent_at' => 'datetime',
+        'last_login_at' => 'datetime',
+
+        'accepted_terms_at' => 'datetime',
+        'accept_marketing_at' => 'datetime',
+
+        'accepted_terms' => 'boolean',
+        'accept_marketing' => 'boolean',
+
         'phone' => 'array',
         'address' => 'array',
-        'last_login_at' => 'datetime',
+
     ];
 
     /**
@@ -126,6 +177,11 @@ class User extends Authenticatable implements MustVerifyEmail
             ->where('organizations.id', $organizationId)
             ->wherePivot('status', 'active')
             ->first();
+    }
+
+    public function sessions()
+    {
+        return $this->hasMany(UserSession::class);
     }
 
     public function clientNotes()

@@ -138,6 +138,8 @@ antes de guardar */
 
             ...$validated,
 
+            'notes' => $validated['customer']['notes'] ?? null,
+
             'start_datetime_local' =>
             $validated['booking_date'] . ' ' . $validated['booking_time'],
 
@@ -176,6 +178,7 @@ antes de guardar */
                     'with_tokens' => true,
 
                     'user_id' => null,
+                    'origin' => 'booking_public',
 
                     'send_notifications' => true,
 

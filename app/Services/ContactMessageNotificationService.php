@@ -40,6 +40,8 @@ class ContactMessageNotificationService
 
             recipientName: $contact->first_name,
 
+            origin: 'website',
+
             notifiable: $contact,
 
             subsystemCode: 'web'
@@ -66,6 +68,8 @@ class ContactMessageNotificationService
             recipient: null,
 
             recipientName: null,
+
+            origin: 'website',
 
             notifiable: $contact,
 

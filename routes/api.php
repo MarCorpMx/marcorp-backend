@@ -25,8 +25,6 @@ use App\Http\Controllers\Api\ClientController;
 
 use App\Http\Controllers\Api\NotificationController;
 
-
-
 use App\Http\Controllers\Api\ScheduleSettingController; // Verificar uso
 
 // Rutas para Booking publico
@@ -35,6 +33,12 @@ use App\Http\Controllers\Api\PublicBooking\PublicBookingServicesController;
 use App\Http\Controllers\Api\PublicBooking\PublicBookingAvailabilityController;
 use App\Http\Controllers\Api\PublicBooking\PublicBookingTimeslotController;
 use App\Http\Controllers\Api\PublicBooking\PublicBookingController;
+use App\Http\Controllers\Api\PublicBooking\PublicBookingActionController;
+use App\Http\Controllers\Api\PublicBooking\PublicBookingManageController;
+
+// Rutas para Account
+use App\Http\Controllers\Api\MeProfileController;
+use App\Http\Controllers\Api\MeSecurityController;
 
 
 // Publicos
@@ -69,8 +73,6 @@ Route::get('/subsystems', [\App\Http\Controllers\Api\SubsystemController::class,
 |--------------------------------------------------------------------------
 */
 Route::prefix('v1')->group(function () {
-    /*Route::post('/contact-messages', [ContactMessageController::class, 'store'])
-        ->name('api.contact-messages.store');*/
 
     Route::post('/contact-messages', [ContactMessageController::class, 'store'])
         ->name('api.contact-messages.store')
@@ -152,280 +154,341 @@ Route::middleware('auth:sanctum')
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth:sanctum', 'organization', 'branch', 'subsystem'])->prefix('me')->group(function () {
+/*
+|--------------------------------------------------------------------------
+| TODO: Seguridad
+|--------------------------------------------------------------------------
+|
+| Implementar middleware UpdateUserSessionMiddleware.
+|
+| Objetivo:
+| - Actualizar user_sessions.last_activity_at en cada request autenticado.
+| - Evitar escribir en BD en cada petición (actualizar cada 5 minutos aprox.).
+| - Permitir mostrar la "Última actividad" real en el módulo Seguridad.
+|
+| Se pospone para priorizar el MVP y salir a producción.
+|
+*/
 
-    Route::get('/', [MeController::class, 'index']); // rombi
-    // GET /api/me
+/*
+|--------------------------------------------------------------------------
+| TODO (Post-ventas)
+|--------------------------------------------------------------------------
+| Crear comando para eliminar sesiones revocadas antiguas.
+|
+| Estrategia propuesta:
+| - Conservar sesiones activas.
+| - Conservar sesiones revocadas durante 30-90 días.
+| - Ejecutar diariamente mediante Scheduler.
+|--------------------------------------------------------------------------
+*/
 
-    Route::get('/systems', [MeController::class, 'systems']);
-    // GET /api/me/systems
+Route::middleware([
+    'auth:sanctum',
+    'organization',
+    'branch',
+    'subsystem'
+])
+    ->prefix('me')->group(function () {
 
-    Route::get('/features', [MeController::class, 'features']);
-    // GET /api/me/features
+        Route::get('/', [MeController::class, 'index']); // Lo consume AuthContextService (verificar)
+        // GET /api/me
 
-    Route::get('/usage', [MeController::class, 'usage']);
-    // GET /api/me/usage (opcional, futuro)
+        // Profile
+        Route::get('/profile', [MeProfileController::class, 'index']); // Funcional
 
-    Route::get('/subscription', [MeController::class, 'subscription']);
-    // GET /api/me/subscription
+        Route::put('/profile', [MeProfileController::class, 'update']); // Funcional
 
-    Route::get('/plans', [MeController::class, 'plans']);
-    // GET /api/me/plans
+        // Security
+        Route::get('/sessions', [MeSecurityController::class, 'index']); // Funcional
 
-    /*
+        Route::delete(
+            '/sessions/{session}',
+            [MeSecurityController::class, 'destroy']
+        ); // Funcional
+
+        Route::delete('/sessions', [MeSecurityController::class, 'delete']); // Funcional
+
+        Route::put(
+            '/password',
+            [MeSecurityController::class, 'changePassword']
+        ); // Funcional
+
+
+
+
+
+        //Route::put('/', [MeController::class, 'update']);
+
+        //Route::get('/systems', [MeController::class, 'systems']);
+        // GET /api/me/systems
+
+        //Route::get('/features', [MeController::class, 'features']);
+        // GET /api/me/features
+
+        //Route::get('/usage', [MeController::class, 'usage']);
+        // GET /api/me/usage (opcional, futuro)
+
+        //Route::get('/subscription', [MeController::class, 'subscription']);
+        // GET /api/me/subscription
+
+        //Route::get('/plans', [MeController::class, 'plans']);
+        // GET /api/me/plans
+
+        /*
     |--------------------------------------------------------------------------
     | BRANCHES (Sucursales de la organización)
     |--------------------------------------------------------------------------
     */
-    Route::get('/dashboard', [DashboardController::class, 'DataDashboard']);
+        Route::get('/dashboard', [DashboardController::class, 'DataDashboard']);
 
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | Organización
     |--------------------------------------------------------------------------
     */
-    Route::get('/organization', [OrganizationController::class, 'organization']);
-    Route::put('/organization', [OrganizationController::class, 'updateOrganization']); // rombi - onboarding
-    Route::post('/organization/logo', [OrganizationController::class, 'uploadLogo']);
-    Route::delete('/organization/logo', [OrganizationController::class, 'deleteLogo']);
-    Route::patch('/organization/bookingEnabled', [OrganizationController::class, 'bookingEnabled']);
+        Route::get('/organization', [OrganizationController::class, 'organization']);
+        Route::put('/organization', [OrganizationController::class, 'updateOrganization']); // rombi - onboarding
+        Route::post('/organization/logo', [OrganizationController::class, 'uploadLogo']);
+        Route::delete('/organization/logo', [OrganizationController::class, 'deleteLogo']);
+        Route::patch('/organization/bookingEnabled', [OrganizationController::class, 'bookingEnabled']);
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | BRANCHES (Sucursales de la organización)
     |--------------------------------------------------------------------------
     */
-    Route::get('/branches', [BranchController::class, 'index']);
-    Route::post('/branches', [BranchController::class, 'store']);
-    Route::get('/branches/{branch}', [BranchController::class, 'show']);
-    Route::put('/branches/{branch}', [BranchController::class, 'update']);
-    Route::patch('/branches/{branchId}/status', [BranchController::class, 'updateStatus']);
-    Route::delete('/branches/{branchId}', [BranchController::class, 'destroy']);
+        Route::get('/branches', [BranchController::class, 'index']);
+        Route::post('/branches', [BranchController::class, 'store']);
+        Route::get('/branches/{branch}', [BranchController::class, 'show']);
+        Route::put('/branches/{branch}', [BranchController::class, 'update']);
+        Route::patch('/branches/{branchId}/status', [BranchController::class, 'updateStatus']);
+        Route::delete('/branches/{branchId}', [BranchController::class, 'destroy']);
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | TEAM (admins, staff, recepcionistas, invitados)
     |--------------------------------------------------------------------------
     */
-    Route::get('/team', [TeamController::class, 'index']); // rombi
-    Route::post('/team', [TeamController::class, 'store']); // rombi
-    Route::put('/team/{id}', [TeamController::class, 'update']); // rombi - sin uso aun
-    // Activa / Desactiva a miembro del equipo
-    Route::patch('/team/{id}/toggle-access', [TeamController::class, 'toggleAccess']);
-    //Route::post('/team/{id}/suspend', [TeamController::class, 'suspend']);
-    //Route::post('/team/{id}/activate', [TeamController::class, 'activate']);
+        Route::get('/team', [TeamController::class, 'index']); // rombi
+        Route::post('/team', [TeamController::class, 'store']); // rombi
+        Route::put('/team/{id}', [TeamController::class, 'update']); // rombi - sin uso aun
+        // Activa / Desactiva a miembro del equipo
+        Route::patch('/team/{id}/toggle-access', [TeamController::class, 'toggleAccess']);
+        //Route::post('/team/{id}/suspend', [TeamController::class, 'suspend']);
+        //Route::post('/team/{id}/activate', [TeamController::class, 'activate']);
 
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | APPOINTMENTS (CITAS DEL USUARIO AUTENTICADO)
     |--------------------------------------------------------------------------
     */
-    Route::get('/appointments', [\App\Http\Controllers\Api\AppointmentController::class, 'index']);
+        Route::get('/appointments', [\App\Http\Controllers\Api\AppointmentController::class, 'index']);
 
-    // Crear la cita michelle
-    Route::post('/appointments', [AppointmentController::class, 'store']);
-
-
-    Route::get('/appointments/{appointment}', [\App\Http\Controllers\Api\AppointmentController::class, 'show']);
-    Route::put('/appointments/{appointment}', [\App\Http\Controllers\Api\AppointmentController::class, 'update']);
-    Route::delete('/appointments/{appointment}', [\App\Http\Controllers\Api\AppointmentController::class, 'destroy']);
-    Route::patch(
-        '/appointments/{appointment}/status',
-        [\App\Http\Controllers\Api\AppointmentController::class, 'updateStatus']
-    );
+        // Crear la cita michelle
+        Route::post('/appointments', [AppointmentController::class, 'store']);
 
 
-    /*
+        Route::get('/appointments/{appointment}', [\App\Http\Controllers\Api\AppointmentController::class, 'show']);
+        Route::put('/appointments/{appointment}', [\App\Http\Controllers\Api\AppointmentController::class, 'update']);
+        Route::delete('/appointments/{appointment}', [\App\Http\Controllers\Api\AppointmentController::class, 'destroy']);
+        Route::patch(
+            '/appointments/{appointment}/status',
+            [\App\Http\Controllers\Api\AppointmentController::class, 'updateStatus']
+        );
+
+
+        /*
     |--------------------------------------------------------------------------
     | SERVICES (Servicios de la organización)
     |--------------------------------------------------------------------------
     */
-    Route::get('/services', [ServiceController::class, 'index']); // Administración
-    //Route::get('/services/list', [ServiceController::class, 'list']); // select interno
+        Route::get('/services', [ServiceController::class, 'index']); // Administración
+        //Route::get('/services/list', [ServiceController::class, 'list']); // select interno
 
-    // Selector interno (Citas, Configuración Horario de Atención)
-    Route::get('/service-variants/list', [ServiceController::class, 'listVariants']);
+        // Selector interno (Citas, Configuración Horario de Atención)
+        Route::get('/service-variants/list', [ServiceController::class, 'listVariants']);
 
-    //Route::get('/my-services', [ServiceController::class, 'my-services']); // servicios del staff autenticado
+        //Route::get('/my-services', [ServiceController::class, 'my-services']); // servicios del staff autenticado
 
-    // Cargar staff dependiendo de la variante seleccionada (Citas)
-    Route::get('/service-variants/{variantId}/staff', [ServiceController::class, 'staff']);
-    // /public/services → web pública
+        // Cargar staff dependiendo de la variante seleccionada (Citas)
+        Route::get('/service-variants/{variantId}/staff', [ServiceController::class, 'staff']);
+        // /public/services → web pública
 
-    Route::post('/services', [ServiceController::class, 'store']);
-    Route::patch('/services/{service}/status', [ServiceController::class, 'updateStatus']);
-    //Route::get('/services/{service}', [ServiceController::class, 'show']);
+        Route::post('/services', [ServiceController::class, 'store']);
+        Route::patch('/services/{service}/status', [ServiceController::class, 'updateStatus']);
+        //Route::get('/services/{service}', [ServiceController::class, 'show']);
 
-    // Actualizar servicio con variantes
-    Route::put('/services/{service}', [ServiceController::class, 'update']);
-    //Route::delete('/services/{service}', [ServiceController::class, 'destroy']);
+        // Actualizar servicio con variantes
+        Route::put('/services/{service}', [ServiceController::class, 'update']);
+        //Route::delete('/services/{service}', [ServiceController::class, 'destroy']);
 
-    // Cambiar estatus de una variante de servicio
-    Route::patch('/service-variants/{variant}/status', [ServiceController::class, 'updateVariantStatus']);
-    // Subir imagen
-    Route::post('/service-variants/{variant}/image', [ServiceController::class, 'uploadImage']);
-    // Eliminar imagen
-    Route::delete('/service-variants/{variant}/image', [ServiceController::class, 'deleteImage']);
+        // Cambiar estatus de una variante de servicio
+        Route::patch('/service-variants/{variant}/status', [ServiceController::class, 'updateVariantStatus']);
+        // Subir imagen
+        Route::post('/service-variants/{variant}/image', [ServiceController::class, 'uploadImage']);
+        // Eliminar imagen
+        Route::delete('/service-variants/{variant}/image', [ServiceController::class, 'deleteImage']);
 
-    // v1 para Configuración - Agenda
-    Route::get('/schedule-settings', [ScheduleSettingController::class, 'getSchedule']);
-    Route::put('/schedule-settings', [ScheduleSettingController::class, 'updateSchedule']);
+        // v1 para Configuración - Agenda
+        Route::get('/schedule-settings', [ScheduleSettingController::class, 'getSchedule']);
+        Route::put('/schedule-settings', [ScheduleSettingController::class, 'updateSchedule']);
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | STAFF MEMBERS (Profesionales unificados)
     |--------------------------------------------------------------------------
     */
-    Route::get('/staff-members', [StaffMemberController::class, 'index']);
-    //Route::post('/staff-members', [StaffMemberController::class, 'store']);
-    //Route::get('/staff-members/{staffMember}', [StaffMemberController::class, 'show']);
-    //Route::put('/staff-members/{staffMember}', [StaffMemberController::class, 'update']);
-    //Route::delete('/staff-members/{staffMember}', [StaffMemberController::class, 'destroy']);
+        Route::get('/staff-members', [StaffMemberController::class, 'index']);
+        //Route::post('/staff-members', [StaffMemberController::class, 'store']);
+        //Route::get('/staff-members/{staffMember}', [StaffMemberController::class, 'show']);
+        //Route::put('/staff-members/{staffMember}', [StaffMemberController::class, 'update']);
+        //Route::delete('/staff-members/{staffMember}', [StaffMemberController::class, 'destroy']);
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | STAFF MEMBERS (Servicios)
     |--------------------------------------------------------------------------
     */
-    Route::get(
-        '/staff-members/{staffMember}/service-variants',
-        [StaffMemberController::class, 'serviceVariants']
-    );
-    Route::put(
-        '/staff-members/{staffMember}/service-variants',
-        [StaffMemberController::class, 'syncServiceVariants']
-    );
+        Route::get(
+            '/staff-members/{staffMember}/service-variants',
+            [StaffMemberController::class, 'serviceVariants']
+        );
+        Route::put(
+            '/staff-members/{staffMember}/service-variants',
+            [StaffMemberController::class, 'syncServiceVariants']
+        );
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | STAFF MEMBER - AGENDA
     |--------------------------------------------------------------------------
     */
-    // CONFIGURACIÓN
-    Route::get(
-        '/staff-members/{staffMember}/agenda',
-        [StaffMemberAgendaController::class, 'show']
-    );
+        // CONFIGURACIÓN
+        Route::get(
+            '/staff-members/{staffMember}/agenda',
+            [StaffMemberAgendaController::class, 'show']
+        );
 
-    Route::put(
-        '/staff-members/{staffMember}/agenda',
-        [StaffMemberAgendaController::class, 'update']
-    );
+        Route::put(
+            '/staff-members/{staffMember}/agenda',
+            [StaffMemberAgendaController::class, 'update']
+        );
 
-    // BLOQUEOS MANUALES
-    Route::post(
-        '/staff-members/{staffMember}/blocked-slots',
-        [StaffMemberAgendaController::class, 'storeBlock']
-    );
+        // BLOQUEOS MANUALES
+        Route::post(
+            '/staff-members/{staffMember}/blocked-slots',
+            [StaffMemberAgendaController::class, 'storeBlock']
+        );
 
-    Route::put(
-        '/staff-members/{staffMember}/blocked-slots/{block}',
-        [StaffMemberAgendaController::class, 'updateBlock']
-    );
+        Route::put(
+            '/staff-members/{staffMember}/blocked-slots/{block}',
+            [StaffMemberAgendaController::class, 'updateBlock']
+        );
 
-    Route::delete(
-        '/staff-members/{staffMember}/blocked-slots/{block}',
-        [StaffMemberAgendaController::class, 'deleteBlock']
-    );
+        Route::delete(
+            '/staff-members/{staffMember}/blocked-slots/{block}',
+            [StaffMemberAgendaController::class, 'deleteBlock']
+        );
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | STAFF MEMBER - NON WORKING DAYS
     |--------------------------------------------------------------------------
     */
-    Route::get(
-        '/staff-members/{staffMember}/non-working-days',
-        [StaffMemberNonWorkingDayController::class, 'index']
-    );
+        Route::get(
+            '/staff-members/{staffMember}/non-working-days',
+            [StaffMemberNonWorkingDayController::class, 'index']
+        );
 
-    /*Route::post(
+        /*Route::post(
         '/staff-members/{staffMember}/non-working-days',
         [StaffMemberNonWorkingDayController::class, 'store']
     );*/
 
-    /*Route::delete(
+        /*Route::delete(
         '/staff-members/{staffMember}/non-working-days/{day}',
         [StaffMemberNonWorkingDayController::class, 'destroy']
     );*/
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | STAFF MEMBER - SCHEDULES (si los manejas separados)
     |--------------------------------------------------------------------------
     */
-    Route::get(
-        '/staff-members/{staffMember}/schedules',
-        [StaffMemberScheduleController::class, 'index']
-    );
+        Route::get(
+            '/staff-members/{staffMember}/schedules',
+            [StaffMemberScheduleController::class, 'index']
+        );
 
-    Route::put(
-        '/staff-members/{staffMember}/schedules',
-        [StaffMemberScheduleController::class, 'update']
-    );
+        Route::put(
+            '/staff-members/{staffMember}/schedules',
+            [StaffMemberScheduleController::class, 'update']
+        );
 
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | NOTIFICATIONS (reglas para las notificaciones)
     |--------------------------------------------------------------------------
     */
-    Route::get('/notification-rules', [NotificationController::class, 'index']);
-    Route::patch('/notification-rules/{event}/{channel}', [NotificationController::class, 'toggle']);
-    Route::patch('/notification-rules/{event}/{channel}/recipients', [NotificationController::class, 'updateRecipients']);
+        Route::get('/notification-rules', [NotificationController::class, 'index']);
+        Route::patch('/notification-rules/{event}/{channel}', [NotificationController::class, 'toggle']);
+        Route::patch('/notification-rules/{event}/{channel}/recipients', [NotificationController::class, 'updateRecipients']);
 
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | CLIENTES
     |--------------------------------------------------------------------------
     */
-    Route::get('/clients', [ClientController::class, 'index']);
-    // Select interno (consultar la lista de clientes activos y no bloqueados)
-    Route::get('/clients/list', [ClientController::class, 'list']);
-    // Crear cliente (con sus mascotas de ser el caso)
-    Route::post('/clients', [ClientController::class, 'store']);
-    // Crear cliente rápido (para módulo de citas)
-    Route::post('/clients/quick-create', [ClientController::class, 'quickCreate']);
-    // Mostrar detalle de cliente
-    Route::get('/clients/{client}', [ClientController::class, 'show']);
-    // Actualizar cliente
-    Route::put('/clients/{client}', [ClientController::class, 'update']);
-    // Elimnar cliente (soft delete o force delete dependiendo el caso)
-    Route::delete('/clients/{client}', [ClientController::class, 'destroy']);
-    // Actualizar estatus
-    Route::patch('/clients/{clientId}/status', [ClientController::class, 'updateStatus']);
-    // Bloquear / Desbloquear
-    Route::patch('/clients/{clientId}/block', [ClientController::class, 'updateBlock']);
-    // Buscar las mascotas de un cliente
-    Route::get('/clients/{client}/pets', [ClientController::class, 'pets']);
+        Route::get('/clients', [ClientController::class, 'index']);
+        // Select interno (consultar la lista de clientes activos y no bloqueados)
+        Route::get('/clients/list', [ClientController::class, 'list']);
+        // Crear cliente (con sus mascotas de ser el caso)
+        Route::post('/clients', [ClientController::class, 'store']);
+        // Crear cliente rápido (para módulo de citas)
+        Route::post('/clients/quick-create', [ClientController::class, 'quickCreate']);
+        // Mostrar detalle de cliente
+        Route::get('/clients/{client}', [ClientController::class, 'show']);
+        // Actualizar cliente
+        Route::put('/clients/{client}', [ClientController::class, 'update']);
+        // Elimnar cliente (soft delete o force delete dependiendo el caso)
+        Route::delete('/clients/{client}', [ClientController::class, 'destroy']);
+        // Actualizar estatus
+        Route::patch('/clients/{clientId}/status', [ClientController::class, 'updateStatus']);
+        // Bloquear / Desbloquear
+        Route::patch('/clients/{clientId}/block', [ClientController::class, 'updateBlock']);
+        // Buscar las mascotas de un cliente
+        Route::get('/clients/{client}/pets', [ClientController::class, 'pets']);
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | CLIENTE - CITAS
     |--------------------------------------------------------------------------
     */
-    Route::get(
-        '/clients/{client}/appointments',
-        [\App\Http\Controllers\Api\ClientAppointmentController::class, 'index']
-    );
+        Route::get(
+            '/clients/{client}/appointments',
+            [\App\Http\Controllers\Api\ClientAppointmentController::class, 'index']
+        );
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | CLIENTE - NOTAS (futuro clínico)
     |--------------------------------------------------------------------------
     */
-    Route::get(
-        '/clients/{client}/notes',
-        [\App\Http\Controllers\Api\ClientNoteController::class, 'index']
-    );
+        Route::get(
+            '/clients/{client}/notes',
+            [\App\Http\Controllers\Api\ClientNoteController::class, 'index']
+        );
 
-    Route::post(
-        '/clients/{client}/notes',
-        [\App\Http\Controllers\Api\ClientNoteController::class, 'store']
-    );
-});
+        Route::post(
+            '/clients/{client}/notes',
+            [\App\Http\Controllers\Api\ClientNoteController::class, 'store']
+        );
+    });
 
 
 /*
@@ -479,7 +542,6 @@ Route::prefix('v1/public-booking')
         | Variant availability - el calendario de días
         |--------------------------------------------------------------------------
         */
-
         Route::get(
             'variants/{variant}/availability',
             [PublicBookingAvailabilityController::class, 'availability']
@@ -490,7 +552,6 @@ Route::prefix('v1/public-booking')
         | Variant availability - fecha y hora concreta
         |--------------------------------------------------------------------------
         */
-
         Route::get(
             'variants/{variant}/timeslots',
             [PublicBookingTimeslotController::class, 'timeslots']
@@ -501,12 +562,52 @@ Route::prefix('v1/public-booking')
         | Booking creation
         |--------------------------------------------------------------------------
         */
-
         Route::post(
             'bookings',
             [PublicBookingController::class, 'store']
         );
 
+        /*
+        |--------------------------------------------------------------------------
+        | Booking actions (correo)
+        |--------------------------------------------------------------------------
+        */
+        Route::post(
+            '{organization:slug}/{branch:slug}/actions/{token}',
+            [PublicBookingActionController::class, 'handle']
+        )->missing(function () {
+            abort(404, 'La organización solicitada no existe');
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Booking management
+        |--------------------------------------------------------------------------
+        */
+
+        // Consultar cita
+        Route::get(
+            '{organization:slug}/{branch:slug}/bookings/{reference}',
+            [PublicBookingManageController::class, 'show']
+        )->missing(function () {
+            abort(404, 'La organización solicitada no existe');
+        });
+
+        // Cancelar cita
+        Route::post(
+            '{organization:slug}/{branch:slug}/bookings/{reference}/cancel',
+            [PublicBookingManageController::class, 'cancel']
+        )->missing(function () {
+            abort(404, 'La organización solicitada no existe');
+        });
+
+        // Reagendar cita
+        Route::post(
+            '{organization:slug}/{branch:slug}/bookings/{reference}/reschedule',
+            [PublicBookingManageController::class, 'reschedule']
+        )->missing(function () {
+            abort(404, 'La organización solicitada no existe');
+        });
     });
 
 
@@ -520,7 +621,7 @@ Route::prefix('v1/public')
     ->group(function () {
 
 
-        // VERIFICAR SI ESTA RUTA SIRVE
+        // VERIFICAR SI ESTA RUTA SIRVE (si sirve, obtiene los planes que se usan en rombi, necesitamos cambiarla de lugar)
         Route::get('/plans', [PublicPlansController::class, 'getPlans']); // Verificar si este sirve *****
 
         /*
@@ -549,17 +650,7 @@ Route::prefix('v1/public')
             [\App\Http\Controllers\Api\PublicBookingController::class, 'services']
         );
 
-        // Variantes del servicio
-        /*Route::get(
-            '{organization:slug}/services/{service}/variants',
-            [\App\Http\Controllers\Api\PublicBookingController::class, 'variants']
-        );*/
 
-        // Staff disponible para esa variante
-        /*Route::get(
-            '{organization:slug}/service-variants/{variant}/staff',
-            [\App\Http\Controllers\Api\PublicBookingController::class, 'staff']
-        );*/
 
         // Disponibilidad de agenda - un día
         Route::get(
@@ -577,35 +668,4 @@ Route::prefix('v1/public')
             '{organization:slug}/appointments',
             [\App\Http\Controllers\Api\PublicBookingController::class, 'store']
         )->middleware('throttle:booking');
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Appointment actions
-        |--------------------------------------------------------------------------
-        */
-
-        // Confirmar/Cancelar desde mail - organización
-        Route::post(
-            '/appointment-actions/{token}',
-            [\App\Http\Controllers\Api\AppointmentActionController::class, 'handle']
-        );
-
-        // Obtener cita por reference_code (manage [booking-public])
-        Route::get(
-            'appointments/manage/{reference_code}',
-            [\App\Http\Controllers\Api\PublicAppointmentManageController::class, 'show']
-        );
-
-        // Cancelar cita por refrence_code (manage [booking-public])
-        Route::post(
-            'appointments/manage/{reference_code}/cancel',
-            [\App\Http\Controllers\Api\PublicAppointmentManageController::class, 'cancel']
-        );
-
-        // Reagendar cita por refrence_code (manage [booking-public])
-        Route::post(
-            'appointments/manage/{reference_code}/reschedule',
-            [\App\Http\Controllers\Api\PublicAppointmentManageController::class, 'reschedule']
-        );
     });

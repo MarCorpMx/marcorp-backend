@@ -57,7 +57,7 @@ class Appointment extends Model
         'meeting_url',
         'meeting_provider',
         'meeting_id',
-        
+
         'branch_snapshot',
 
         'created_by',
@@ -229,5 +229,28 @@ class Appointment extends Model
 
             $appointment->reference_code = $reference;
         });
+    }
+
+    public function canBeCancelled(): bool
+    {
+        return in_array(
+            $this->status,
+            [
+                'pending',
+                'confirmed',
+                'rescheduled'
+            ]
+        );
+    }
+
+    public function canBeRescheduled(): bool
+    {
+        return in_array(
+            $this->status,
+            [
+                'pending',
+                'confirmed'
+            ]
+        );
     }
 }

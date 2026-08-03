@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\RegisterRequest;
 
 use App\Models\User;
+use App\Models\UserSession;
 use App\Models\Organization;
 use App\Models\OrganizationSubsystem;
 use App\Models\OrganizationUser;
@@ -22,6 +23,7 @@ use App\Services\FeatureService;
 use App\Services\SubscriptionService;
 use App\Services\AuthContextService;
 use App\Services\NotificationService;
+use App\Services\UserSessionService;
 
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -41,7 +43,8 @@ class AuthController extends Controller
         protected SubsystemResolver $subsystemResolver,
         protected SubscriptionService $subscriptionService,
         protected AuthContextService $authContextService,
-        protected NotificationService $notificationService
+        protected NotificationService $notificationService,
+        protected UserSessionService $userSessionService,
     ) {}
 
 
@@ -237,7 +240,8 @@ class AuthController extends Controller
             | Token (login automático)
             |--------------------------------------------------------------------------
             */
-            $token = $user->createToken('auth_token')->plainTextToken;
+            //$token = $user->createToken('auth_token')->plainTextToken;
+            $token = $this->userSessionService->create($user);
 
             $context = $this->authContextService->build($user);
 
@@ -351,14 +355,25 @@ class AuthController extends Controller
         | Revocar tokens anteriores (seguridad)
         |--------------------------------------------------------------------------
         */
-        $user->tokens()->delete();
+        // TODO: Agregar opción configurable:
+        // "Cerrar otras sesiones al iniciar sesión"
+        // Por ahora permitimos múltiples sesiones.
+        //$user->tokens()->delete();
 
         /*
         |--------------------------------------------------------------------------
         | Crear token
         |--------------------------------------------------------------------------
         */
-        $token = $user->createToken('auth_token')->plainTextToken;
+        // Esta parte también revoka el token
+        /*UserSession::where('user_id', $user->id)
+            ->whereNull('revoked_at')
+            ->update([
+                'revoked_at' => now()
+            ]);*/
+
+        //$token = $user->createToken('auth_token')->plainTextToken;
+        $token = $this->userSessionService->create($user);
 
         $context = $this->authContextService->build($user);
 
@@ -379,10 +394,20 @@ class AuthController extends Controller
      */
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        /*$request->user()->currentAccessToken()->delete();
 
         return response()->json([
             'message' => 'Sesión cerrada correctamente'
+        ]);*/
+        $token = $request->user()->currentAccessToken();
+
+        UserSession::where(
+            'personal_access_token_id',
+            $token->id
+        )->update([
+            'revoked_at' => now()
         ]);
+
+        $token->delete();
     }
 }

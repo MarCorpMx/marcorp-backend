@@ -1,0 +1,29 @@
+info:
+  name: reschedule
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseUrl}}/v1/public-booking/org-3/principal/bookings/MAR-2607-Q2DV-X9CY/reschedule"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "booking_date": "2026-10-03",
+        "booking_time": "10:00",
+        "reason": "Otro motivo",
+        "note": "Tengo una boda ese dia man"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,7 @@
+info:
+  name: Manage
+  type: folder
+  seq: 3
+
+request:
+  auth: inherit

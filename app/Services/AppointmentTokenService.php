@@ -83,6 +83,7 @@ class AppointmentTokenService
             'appointment.branchServiceVariant.branchService',
         ])
             ->where('token', $token)
+            ->lockForUpdate()
             ->first();
     }
 
@@ -96,6 +97,10 @@ class AppointmentTokenService
     ): string {
 
         if (!$token->appointment) {
+            return 'invalid_token';
+        }
+
+        if (!$token->appointment->exists) {
             return 'invalid_token';
         }
 
@@ -114,21 +119,17 @@ class AppointmentTokenService
             return 'already_used';
         }
 
-        $status =
-            $token->appointment->status;
+        $status = $token->appointment->status;
 
-        if (
-            in_array(
-                $status,
-                [
-                    'confirmed',
-                    'cancelled',
-                    'completed',
-                    'no_show'
-                ]
-            )
-        ) {
-            return 'already_' . $status;
+        $lockedStatuses = [
+            'confirmed',
+            'cancelled',
+            'completed',
+            'no_show',
+        ];
+
+        if (in_array($token->appointment->status, $lockedStatuses, true)) {
+            return 'already_' . $token->appointment->status;
         }
 
         return 'valid';

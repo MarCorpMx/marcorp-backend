@@ -30,10 +30,11 @@ class NotificationService
         ?string $recipientName = null,
 
         $userId = null,
+        ?string $origin = 'system',
 
         $notifiable = null,
         ?string $subsystemCode = null,
-        bool $applyNotificationRecipients = false
+        bool $applyNotificationRecipients = false // saber si se envia al mail que trae o a los mail que tenemos (true notifica a usuarios de rombi)
     ): void {
 
         $rule = $this->resolveRule($type, $organization);
@@ -61,10 +62,8 @@ class NotificationService
 
             'subsystem_id'    => $subsystemId,
 
-            /*'user_id' => $notifiable instanceof User
-                ? $notifiable->id
-                : null,*/
             'user_id' => $userId,
+            'origin' => $origin ?? 'system',
 
             'type'            => $type,
             'event_key'       => $this->buildEventKey($type, $notifiable),

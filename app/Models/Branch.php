@@ -158,6 +158,14 @@ class Branch extends Model
             ->withTimestamps();
     }
 
+    public function appointments()
+    {
+        return $this->hasMany(
+            Appointment::class,
+            'branch_id'
+        );
+    }
+
 
     /*
     |--------------------------------------------------------------------------

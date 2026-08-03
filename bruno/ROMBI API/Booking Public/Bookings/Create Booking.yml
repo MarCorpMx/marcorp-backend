@@ -19,7 +19,7 @@ http:
         "branch_slug": "principal",
         "service_variant_id": 1,
         "staff_member_id": 3,
-        "booking_date": "2026-07-27",
+        "booking_date": "2026-07-28",
         "booking_time": "12:00",
         "mode": "online",
         "customer": {

@@ -8,7 +8,7 @@ class AppointmentActionService
 {
     public function __construct(
         protected AppointmentTokenService $tokenService,
-        protected AppointmentService $appointmentService
+        protected AppointmentService $appointmentService,
     ) {}
 
     public function handle(
@@ -17,7 +17,7 @@ class AppointmentActionService
         ?string $userAgent = null
     ): array {
 
-        return DB::transaction(function () use (
+        $result = DB::transaction(function () use (
             $token,
             $ip,
             $userAgent
@@ -103,5 +103,7 @@ class AppointmentActionService
                 ]),
             ];
         });
+
+        return $result;
     }
 }

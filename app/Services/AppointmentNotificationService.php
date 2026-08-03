@@ -67,10 +67,14 @@ class AppointmentNotificationService
         Appointment $appointment
     ): string {
 
+        /*return config('services.booking.front_url')
+            . "/{$appointment->organization->slug}"
+            . "/{$appointment->branch->slug}"
+            . "/manage?ref={$appointment->reference_code}";*/
         return config('services.booking.front_url')
             . "/{$appointment->organization->slug}"
             . "/{$appointment->branch->slug}"
-            . "/manage?ref={$appointment->reference_code}";
+            . "/manage/{$appointment->reference_code}";
     }
 
     // URL token
@@ -79,10 +83,14 @@ class AppointmentNotificationService
         string $token
     ): string {
 
+        /*return config('services.booking.front_url')
+            . "/{$appointment->organization->slug}"
+            . "/{$appointment->branch->slug}"
+            . "/result?token={$token}";*/
         return config('services.booking.front_url')
             . "/{$appointment->organization->slug}"
             . "/{$appointment->branch->slug}"
-            . "/result?token={$token}";
+            . "/result/{$token}";
     }
 
     // Configurar "modo" de la cita
@@ -157,7 +165,8 @@ class AppointmentNotificationService
                 ? $appointment->branchServiceVariant->duration_minutes . ' minutos'
                 : null,
 
-            'staff_name' => $appointment->staffMember?->display_name,
+            //'staff_name' => $appointment->staffMember?->display_name,
+            'staff_name' => $appointment->staff?->name,
 
             'mode' => $this->getModeLabel($appointment->mode),
 
@@ -167,6 +176,23 @@ class AppointmentNotificationService
             'reference_code' => $appointment->reference_code,
 
             'notes' => $appointment->notes,
+            'cancellation_reason' => $appointment->cancellation_reason,
+
+            /*'rescheduled_at' => $appointment->rescheduled_at
+                ? $appointment->rescheduled_at->format('d/m/Y H:i')
+                : null,*/
+            'rescheduled_at' => $appointment->rescheduled_at
+                ? $this->timezoneService
+                ->utcToLocal(
+                    $appointment->rescheduled_at,
+                    $appointment->branch?->timezone ?? config('app.timezone')
+                )
+                ->format('d/m/Y H:i')
+                : null,
+
+            'reschedule_reason' => $appointment->reschedule_reason,
+
+            'rescheduled_source' => $appointment->rescheduled_source,
 
             'meeting_url' => $appointment->mode === 'online'
                 ? $appointment->meeting_url
@@ -262,7 +288,7 @@ class AppointmentNotificationService
         } catch (\RuntimeException $e) {
 
             Log::info(
-                'Monthly reminder limit reached.',
+                'Monthly reminder limit reached. Ya no tiene notificaciones por este mes',
                 [
                     'organization_id' => $organization->id,
                     'appointment_id' => $appointment->id,
@@ -271,8 +297,6 @@ class AppointmentNotificationService
 
             return;
         }
-
-
 
         /*
         |--------------------------------------------------------------------------
@@ -293,8 +317,6 @@ class AppointmentNotificationService
                 $appointment,
                 [
                     'manage_url' => $manageUrl,
-                    //'confirm_url' => $confirmUrl,
-                    //'cancel_url' => $cancelUrl,
                 ]
             );
 
@@ -310,6 +332,7 @@ class AppointmentNotificationService
                 recipientName: $client->first_name,
 
                 userId: $options['user_id'] ?? null,
+                origin: $options['origin'],
 
                 notifiable: $appointment,
 
@@ -323,7 +346,6 @@ class AppointmentNotificationService
         |--------------------------------------------------------------------------
         */
 
-        //return; // Luego lo quitamos, es para no gastarnos creditos
 
         if ($options['notify_internal'] ?? true) {
 
@@ -345,33 +367,18 @@ class AppointmentNotificationService
                     );
             }
 
+            $data = $this->buildAppointmentNotificationData(
+                $appointment,
+                [
+                    'confirm_url' => $confirmUrl,
+                    'cancel_url'  => $cancelUrl,
+                ]
+            );
+
             $this->notificationService->trigger(
                 type: 'appointment_internal_notification',
 
-                data: [
-
-                    'first_name' => $client->first_name,
-
-                    'last_name' => $client->last_name,
-
-                    'email' => $client->email,
-
-                    'phone' => $client->phone['e164Number'] ?? null,
-
-                    'service_name' => $serviceName,
-
-                    'date' => $start->format('d/m/Y'),
-
-                    'time' => $start->format('H:i'),
-
-                    'notes' => $appointment->notes,
-
-                    'reference_code' => $appointment->reference_code,
-
-                    'confirm_url' => $confirmUrl,
-
-                    'cancel_url' => $cancelUrl,
-                ],
+                data: $data,
 
                 organization: $organization,
                 branch: $branch,
@@ -381,6 +388,7 @@ class AppointmentNotificationService
                 recipientName: null,
 
                 userId: $options['user_id'] ?? null,
+                origin: $options['origin'],
 
                 notifiable: $appointment,
 
@@ -399,50 +407,51 @@ class AppointmentNotificationService
     */
 
     public function sendConfirmed(
-        Appointment $appointment
+        Appointment $appointment,
+        ?string $origin,
+        ?int $userId = null
     ): void {
-        $appointment = $this->loadAppointment($appointment);
-        $branch = $appointment->branch;
 
+        $appointment = $this->loadAppointment($appointment);
+
+        $branch = $appointment->branch;
         $client = $appointment->client;
         $organization = $appointment->organization;
-        $serviceName = $this->getServiceLabel($appointment);
-        //$start = Carbon::parse($appointment->start_datetime);
-        $start = $this->getLocalStart(
-            $appointment
-        );
-        // URL pública para gestión de cita del cliente 
-        //$manageBaseUrl = config('services.booking.front_url') . "/{$organization->slug}/manage";
-        //$manageUrl = $manageBaseUrl . "?ref={$appointment->reference_code}";
-        $manageUrl = $this->buildManageUrl(
-            $appointment
-        );
 
+        $data = $this->buildAppointmentNotificationData(
+            $appointment,
+            [
+                'manage_url' => $this->buildManageUrl($appointment),
+            ]
+        );
 
         try {
-            $this->notificationService->trigger(
-                'appointment_confirmed',
-                [
-                    'first_name' => $client->first_name,
-                    'organization_name' => $organization->name,
-                    'service_name' => $serviceName,
-                    'date' => $start->format('d/m/Y'),
-                    'time' => $start->format('H:i'),
-                    'reference_code' => $appointment->reference_code,
-                    'manage_url' => $manageUrl,
-                ],
 
+            $this->notificationService->trigger(
+                type: 'appointment_confirmed',
+
+                data: $data,
 
                 organization: $organization,
                 branch: $branch,
+
                 recipient: $client->email,
                 recipientName: $client->first_name,
+
+                userId: $userId,
+                origin: $origin,
+
                 notifiable: $appointment,
+
                 subsystemCode: 'citas',
+
                 applyNotificationRecipients: false
             );
         } catch (\Exception $e) {
-            Log::error("Error sending confirmation email: " . $e->getMessage());
+
+            Log::error(
+                'Error sending confirmation email: ' . $e->getMessage()
+            );
         }
     }
 
@@ -454,86 +463,106 @@ class AppointmentNotificationService
     public function sendCancelled(
         Appointment $appointment,
         ?string $note = null,
-        string $source = 'admin'
+        string $source = 'admin',
+        ?int $userId = null
     ): void {
+
         $appointment = $this->loadAppointment($appointment);
-        $branch = $appointment->branch;
 
-        $client = $appointment->client;
-        $organization = $appointment->organization;
-        $serviceName = $this->getServiceLabel($appointment);
-        $start = $this->getLocalStart(
-            $appointment
-        );
-
+        $origin = $source;
+        if ($source === 'admin') {
+            $origin = 'admin_panel';
+        }
 
         /*
-        |-------------------------------------------------
+        |--------------------------------------------------------------------------
         | CLIENTE CANCELA -> email solo a staff
-        |-------------------------------------------------
+        |--------------------------------------------------------------------------
         */
         if ($source === 'client') {
+
+            $data = $this->buildAppointmentNotificationData(
+                $appointment,
+                [
+                    'note' => $note,
+                ]
+            );
+
             try {
+
                 $this->notificationService->trigger(
-                    'appointment_client_cancelled',
-                    [
-                        'first_name' => $client->first_name,
-                        'last_name' => $client->last_name,
-                        'email' => $client->email,
-                        'service_name' => $serviceName,
-                        'date' => $start->format('d/m/Y'),
-                        'time' => $start->format('H:i'),
-                        //'date' => $appointment->start_datetime->format('d/m/Y'),
-                        //'time' => $appointment->start_datetime->format('H:i'),
-                        'reference_code' => $appointment->reference_code,
-                        'note' => $note,
-                    ],
-                    organization: $organization,
-                    branch: $branch,
+                    type: 'appointment_client_cancelled',
+
+                    data: $data,
+
+                    organization: $appointment->organization,
+                    branch: $appointment->branch,
+
                     recipient: null,
                     recipientName: null,
+
+                    userId: $userId,
+                    origin: $origin,
+
                     notifiable: $appointment,
+
                     subsystemCode: 'citas',
+
                     applyNotificationRecipients: true
                 );
             } catch (\Exception $e) {
-                Log::error("Error staff notification: " . $e->getMessage());
+
+                Log::error(
+                    'Error staff notification: ' . $e->getMessage()
+                );
             }
 
             return;
         }
 
         /*
-        |-------------------------------------------------
-        | STAFF CANCELA (admin o email) -> email solo a cliente
-        |-------------------------------------------------
+        |--------------------------------------------------------------------------
+        | STAFF CANCELA -> email al cliente
+        |--------------------------------------------------------------------------
         */
-        // Ruta del booking-public
-        $bookingUrl = config('services.booking.front_url') . "/{$organization->slug}";
+
+        $bookingUrl = config('services.booking.front_url')
+            . "/{$appointment->organization->slug}/{$appointment->branch->slug}";
+
+        $data = $this->buildAppointmentNotificationData(
+            $appointment,
+            [
+                'booking_url' => $bookingUrl,
+            ]
+        );
 
         try {
+
             $this->notificationService->trigger(
-                'appointment_cancelled',
-                [
-                    'first_name' => $client->first_name,
-                    'organization_name' => $organization->name,
-                    'service_name' => $serviceName,
-                    'date' => $start->format('d/m/Y'),
-                    'time' => $start->format('H:i'),
-                    'reference_code' => $appointment->reference_code,
-                    //'manage_url' => $manageUrl,
-                    'booking_url' => $bookingUrl,
-                ],
-                organization: $organization,
-                branch: $branch,
-                recipient: $client->email,
-                recipientName: $client->first_name,
+                type: 'appointment_cancelled',
+
+                data: $data,
+
+                organization: $appointment->organization,
+                branch: $appointment->branch,
+
+                recipient: $appointment->client->email,
+                recipientName: $appointment->client->first_name,
+
+                userId: $userId,
+                origin: $origin,
+
                 notifiable: $appointment,
+
                 subsystemCode: 'citas',
+
                 applyNotificationRecipients: false
             );
         } catch (\Exception $e) {
-            Log::error("Error sending confirmation email: " . $e->getMessage());
+
+            Log::error(
+                'Error sending cancellation email: ' . $e->getMessage()
+            );
         }
     }
 
@@ -545,9 +574,9 @@ class AppointmentNotificationService
     public function sendRescheduled(
         Appointment $appointment,
         string $note,
-        Carbon $oldDateLocal,
         array $tokens,
-        string $source
+        string $source,
+        ?int $userId = null
     ): void {
         $appointment = $this->loadAppointment($appointment);
         $branch = $appointment->branch;
@@ -560,10 +589,12 @@ class AppointmentNotificationService
             $appointment
         );
 
+        $origin = $source;
+        if ($source === 'admin') {
+            $origin = 'admin_panel';
+        }
+
         // URLs
-        //$baseUrl = config('services.booking.front_url') . "/{$organization->slug}/result";
-        //$confirmUrl = $baseUrl . "?token=" . $tokens['confirm']->token;
-        //$cancelUrl  = $baseUrl . "?token=" . $tokens['cancel']->token;
         $confirmUrl = isset($tokens['confirm'])
             ? $this->buildTokenUrl(
                 $appointment,
@@ -578,10 +609,24 @@ class AppointmentNotificationService
             )
             : null;
 
-        //$manageBaseUrl = config('services.booking.front_url') . "/{$organization->slug}/manage";
-        //$manageUrl = $manageBaseUrl . "?ref={$appointment->reference_code}";
+
         $manageUrl = $this->buildManageUrl(
             $appointment
+        );
+
+        $data = $this->buildAppointmentNotificationData(
+            $appointment,
+            [
+                'manage_url' => $manageUrl,
+
+                'confirm_url' => $confirmUrl,
+                'cancel_url'  => $cancelUrl,
+
+                'new_date' => $newDate->format('d/m/Y H:i'),
+
+                // únicamente para el correo interno
+                'note' => $note,
+            ]
         );
 
         /*
@@ -593,27 +638,23 @@ class AppointmentNotificationService
             // Notificación a CLIENTE
             try {
                 $this->notificationService->trigger(
-                    'appointment_rescheduled',
-                    [
-                        'first_name' => $client->first_name,
-                        'organization_name' => $organization->name,
-                        'service_name' => $serviceName,
+                    type: 'appointment_rescheduled',
 
-                        'date' => $newDate->format('d/m/Y'),
-                        'time' => $newDate->format('H:i'),
+                    data: $data,
 
-                        'old_date' => $oldDateLocal->format('d/m/Y H:i'),
-                        'new_date' => $newDate->format('d/m/Y H:i'),
-
-                        'reference_code' => $appointment->reference_code,
-                        'manage_url' => $manageUrl,
-                    ],
                     organization: $organization,
                     branch: $branch,
+
                     recipient: $client->email,
                     recipientName: $client->first_name,
+
+                    userId: $userId,
+                    origin: $origin,
+
                     notifiable: $appointment,
+
                     subsystemCode: 'citas',
+
                     applyNotificationRecipients: false
                 );
             } catch (\Exception $e) {
@@ -623,28 +664,23 @@ class AppointmentNotificationService
             // Notificación INTERNA
             try {
                 $this->notificationService->trigger(
-                    'appointment_client_rescheduled',
-                    [
-                        'first_name' => $client->first_name,
-                        'last_name' => $client->last_name,
-                        'email' => $client->email,
+                    type: 'appointment_reschedule_requested',
 
-                        'service_name' => $serviceName,
+                    data: $data,
 
-                        'old_date' => $oldDateLocal->format('d/m/Y H:i'),
-                        'new_date' => $newDate->format('d/m/Y H:i'),
-
-                        'note' => $note,
-
-                        'confirm_url' => $confirmUrl,
-                        'cancel_url' => $cancelUrl,
-                    ],
                     organization: $organization,
                     branch: $branch,
+
                     recipient: null,
                     recipientName: null,
+
+                    userId: $userId,
+                    origin: $origin,
+
                     notifiable: $appointment,
+
                     subsystemCode: 'citas',
+
                     applyNotificationRecipients: true
                 );
             } catch (\Exception $e) {
@@ -661,28 +697,23 @@ class AppointmentNotificationService
         */
         try {
             $this->notificationService->trigger(
-                'appointment_reschedule_proposed', // 🔥 nuevo template
-                [
-                    'first_name' => $client->first_name,
-                    'organization_name' => $organization->name,
-                    'service_name' => $serviceName,
+                type: 'appointment_reschedule_proposed',
 
-                    'old_date' => $oldDateLocal->format('d/m/Y H:i'),
-                    'new_date' => $newDate->format('d/m/Y H:i'),
+                data: $data,
 
-                    'reference_code' => $appointment->reference_code,
-
-                    'confirm_url' => $confirmUrl, // 🔥 ahora sí necesarios
-                    'cancel_url' => $cancelUrl,
-
-                    'manage_url' => $manageUrl,
-                ],
                 organization: $organization,
                 branch: $branch,
+
                 recipient: $client->email,
                 recipientName: $client->first_name,
+
+                userId: $userId,
+                origin: $origin,
+
                 notifiable: $appointment,
+
                 subsystemCode: 'citas',
+
                 applyNotificationRecipients: false
             );
         } catch (\Exception $e) {

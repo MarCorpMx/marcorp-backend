@@ -1,0 +1,27 @@
+info:
+  name: cancel
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/v1/public-booking/org-3/principal/bookings/MAR-2607-GVJA-XLXD/cancel"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "reason": "Otro motivo",
+        "note": "Mi vieja se equivoco man"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,45 @@
+info:
+  name: PUT Profile
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/me/profile"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Bearer {{tokenLogin}}
+    - name: X-Organization-Id
+      value: "{{Organization-Id}}"
+    - name: X-Branch-Id
+      value: "{{Branch-Id}}"
+    - name: X-Subsystem-Id
+      value: "{{Subsystem-Id}}"
+  body:
+    type: json
+    data: |-
+      {
+        "first_name": "Michelle",
+        "last_name": "Martínez Hernández",
+        "username": "michelle_admin",
+        "phone": {
+          "number": "770 202 1345",
+          "internationalNumber": "+52 770 202 1345",
+          "nationalNumber": "770 202 1345",
+          "e164Number": "+527702021345",
+          "countryCode": "MX",
+          "dialCode": "+52"
+        },
+        "job_title": "Psicologa sexy"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

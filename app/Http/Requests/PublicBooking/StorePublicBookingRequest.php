@@ -98,6 +98,14 @@ class StorePublicBookingRequest extends FormRequest
                 'max:150',
             ],
 
+            /*'customer.email' => [
+                'required',
+                app()->environment('production')
+                    ? 'email:rfc,dns'
+                    : 'email:rfc',
+                'max:150',
+            ],*/
+
             'customer.phone' => [
                 'required',
                 'array',

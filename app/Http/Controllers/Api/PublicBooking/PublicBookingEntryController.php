@@ -77,10 +77,6 @@ class PublicBookingEntryController extends Controller
         Branch $branch
     ) {
 
-        if ($branch->organization_id !== $organization->id) {
-            abort(404);
-        }
-
         if (
             $branch->organization_id !== $organization->id ||
             !$branch->is_active
