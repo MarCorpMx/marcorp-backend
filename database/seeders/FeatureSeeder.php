@@ -82,12 +82,12 @@ class FeatureSeeder extends Seeder
                 'sort_order' => 6,
             ],
             [
-                'key' => 'reminders',
-                'name' => 'Recordatorios',
-                'description' => 'Recordatorios automáticos',
-                'menu_label' => 'Recordatorios',
-                'menu_route' => '/sistemas/citas/recordatorios',
-                'menu_icon' => 'Bell',
+                'key' => 'messages',
+                'name' => 'Mensajes',
+                'description' => 'Configuración de mensajes y notificaciones para tus clientes.',
+                'menu_label' => 'Mensajes',
+                'menu_route' => '/sistemas/citas/mensajes',
+                'menu_icon' => 'Send',
                 'sort_order' => 7,
             ],
             [

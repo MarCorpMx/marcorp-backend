@@ -1,0 +1,34 @@
+info:
+  name: ReplyTicket
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{baseUrl}}/me/support/3/messages"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Bearer {{tokenLogin}}
+    - name: X-Organization-Id
+      value: "{{Organization-Id}}"
+    - name: X-Branch-Id
+      value: "{{Branch-Id}}"
+    - name: X-Subsystem-Id
+      value: "{{Subsystem-Id}}"
+  body:
+    type: json
+    data: |-
+      {
+        "message": "Volví a probar y aún falla"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

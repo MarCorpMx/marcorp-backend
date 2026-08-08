@@ -56,7 +56,7 @@ class PlanSubsystemFeatureSeeder extends Seeder
                     'services'  => ['enabled' => true,  'limit' => 5, 'limit_type' => 'quantity'],      // 5 servicios - 3 variantes por servicio
                     'booking'   => ['enabled' => true],
                     'schedule'  => ['enabled' => true, 'visible' => true], // no BLOQUEADO
-                    'reminders' => ['enabled' => false, 'visible' => true, 'limit' => 3, 'limit_type' => 'quantity'], // BLOQUEADO  / 10–20 recordatorios / mes
+                    'messages' => ['enabled' => true, 'visible' => true, 'limit' => 3, 'limit_type' => 'quantity'], // BLOQUEADO  / 10–20 recordatorios / mes
                     'reports'   => ['enabled' => false, 'visible' => true], // Sin reportes
                     'team'      => ['enabled' => true, 'visible' => true, 'limit' => 1, 'limit_type' => 'quantity'], // Sin equipo
 
@@ -86,7 +86,7 @@ class PlanSubsystemFeatureSeeder extends Seeder
                     'services' => ['enabled' => true, 'limit' => 10, 'limit_type' => 'quantity'], // || 15 ||  10 servicios - 10 variantes por servicio
                     'booking'   => ['enabled' => true],
                     'schedule'  => ['enabled' => true],
-                    'reminders' => ['enabled' => true, 'limit' => 200, 'limit_type' => 'quantity'],     // 100 envios por mes
+                    'messages' => ['enabled' => true, 'limit' => 200, 'limit_type' => 'quantity'],     // 100 envios por mes
                     'reports'   => ['enabled' => false, 'visible' => true], // BLOQUEADO
                     'team'      => ['enabled' => true, 'limit' => 2, 'limit_type' => 'quantity'],       // 2 miembros de equipo
 
@@ -124,7 +124,7 @@ class PlanSubsystemFeatureSeeder extends Seeder
                     'services'  => ['enabled' => true, 'limit_type' => 'unlimited'],                 // Ilimitados
                     'booking'   => ['enabled' => true],
                     'schedule'  => ['enabled' => true],
-                    'reminders' => ['enabled' => true, 'limit' => 1000, 'limit_type' => 'quantity'],
+                    'messages' => ['enabled' => true, 'limit' => 1000, 'limit_type' => 'quantity'],
                     'reports'   => ['enabled' => true],                 // Con reportes
                     'team'      => ['enabled' => true, 'limit' => 5, 'limit_type' => 'quantity'],   // 5 miembros
 
@@ -163,7 +163,7 @@ class PlanSubsystemFeatureSeeder extends Seeder
                     'services'  => ['enabled' => true, 'limit_type' => 'unlimited'],
                     'booking'   => ['enabled' => true],
                     'schedule'  => ['enabled' => true],
-                    'reminders' => ['enabled' => true],
+                    'messages' => ['enabled' => true],
                     'reports'   => ['enabled' => true],
                     'team'      => ['enabled' => true, 'limit' => 25, 'limit_type' => 'quantity'],
 
@@ -192,7 +192,7 @@ class PlanSubsystemFeatureSeeder extends Seeder
                     'services'  => ['enabled' => true, 'limit_type' => 'unlimited'],
                     'booking'   => ['enabled' => true],
                     'schedule'  => ['enabled' => true],
-                    'reminders' => ['enabled' => true, 'limit' => 2000, 'limit_type' => 'quantity'],
+                    'messages' => ['enabled' => true, 'limit' => 2000, 'limit_type' => 'quantity'],
                     'reports'   => ['enabled' => true],
                     'team'      => ['enabled' => true, 'limit' => 15, 'limit_type' => 'quantity'],
 

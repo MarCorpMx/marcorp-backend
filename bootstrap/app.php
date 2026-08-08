@@ -6,6 +6,8 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 
+use App\Exceptions\PlanLimitException;
+
 use App\Http\Middleware\CheckFeature;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -20,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(\Illuminate\Http\Middleware\HandleCors::class);
 
         $middleware->alias([
-            
+
             'organization' => \App\Http\Middleware\ResolveOrganization::class,
             'branch' => \App\Http\Middleware\ResolveBranch::class,
             'subsystem' => \App\Http\Middleware\ResolveSubsystem::class,
@@ -33,5 +35,17 @@ return Application::configure(basePath: dirname(__DIR__))
         //$middleware->statefulApi();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+
+        $exceptions->render(function (
+            PlanLimitException $e
+        ) {
+
+            return response()->json([
+
+                'message' => $e->getMessage(),
+
+                'feature' => $e->feature,
+
+            ], 403);
+        });
     })->create();

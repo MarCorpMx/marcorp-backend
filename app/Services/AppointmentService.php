@@ -23,7 +23,8 @@ class AppointmentService
         protected AppointmentTokenService $tokenService,
         protected AppointmentNoteService $noteService,
         protected AppointmentNotificationService $notificationService,
-        protected AppointmentTimezoneService $timezoneService
+        protected AppointmentTimezoneService $timezoneService,
+        protected FeatureUsageService $featureUsageService,
     ) {}
 
     /*
@@ -189,6 +190,13 @@ class AppointmentService
                 'base_price' => $variant->price ?? 0,
                 'final_price' => $variant->price ?? 0,
             ]);
+
+            // Consumir crédito de la agenda
+            $this->featureUsageService->consume(
+                $organization,
+                'citas',
+                'agenda'
+            );
 
             $noteType = 'client_created';
             $noteText = 'Cita creada desde el portal público';

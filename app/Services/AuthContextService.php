@@ -195,6 +195,8 @@ class AuthContextService
                 'email' => $user->email,
                 'username' => $user->username,
                 'staff_member_id' => $user->staff?->id,
+
+                'is_super_admin' => $user->is_super_admin,
             ],
 
             'systems' => $systems,
@@ -202,6 +204,8 @@ class AuthContextService
             'organization' => $organization ? [
                 'id' => $organization->id,
                 'name' => $organization->name,
+
+                'is_internal' => $organization->is_internal,
 
                 'slug' => $organization->slug,
                 'reference_prefix' => $organization->reference_prefix,

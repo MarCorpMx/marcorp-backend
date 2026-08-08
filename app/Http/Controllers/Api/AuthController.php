@@ -394,20 +394,22 @@ class AuthController extends Controller
      */
     public function logout(Request $request)
     {
-        /*$request->user()->currentAccessToken()->delete();
-
-        return response()->json([
-            'message' => 'Sesión cerrada correctamente'
-        ]);*/
         $token = $request->user()->currentAccessToken();
 
-        UserSession::where(
-            'personal_access_token_id',
-            $token->id
-        )->update([
-            'revoked_at' => now()
-        ]);
+        if ($token) {
 
-        $token->delete();
+            UserSession::where(
+                'personal_access_token_id',
+                $token->id
+            )->update([
+                'revoked_at' => now(),
+            ]);
+
+            $token->delete();
+        }
+
+        return response()->json([
+            'message' => 'Sesión cerrada correctamente.',
+        ]);
     }
 }

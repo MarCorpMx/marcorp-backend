@@ -198,4 +198,19 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(BranchUserAccess::class);
     }
+
+    public function supportTickets()
+    {
+        return $this->hasMany(
+            SupportTicket::class
+        );
+    }
+
+    public function supportMessages()
+    {
+        return $this->hasMany(
+            SupportMessage::class
+        );
+    }
+    
 }

@@ -67,10 +67,6 @@ class AppointmentNotificationService
         Appointment $appointment
     ): string {
 
-        /*return config('services.booking.front_url')
-            . "/{$appointment->organization->slug}"
-            . "/{$appointment->branch->slug}"
-            . "/manage?ref={$appointment->reference_code}";*/
         return config('services.booking.front_url')
             . "/{$appointment->organization->slug}"
             . "/{$appointment->branch->slug}"
@@ -83,10 +79,6 @@ class AppointmentNotificationService
         string $token
     ): string {
 
-        /*return config('services.booking.front_url')
-            . "/{$appointment->organization->slug}"
-            . "/{$appointment->branch->slug}"
-            . "/result?token={$token}";*/
         return config('services.booking.front_url')
             . "/{$appointment->organization->slug}"
             . "/{$appointment->branch->slug}"
@@ -283,7 +275,7 @@ class AppointmentNotificationService
             $this->featureUsageService->consume(
                 $organization,
                 'citas',
-                'reminders'
+                'messages'
             );
         } catch (\RuntimeException $e) {
 

@@ -298,7 +298,7 @@ class FeatureService
                 'clients',
                 'services',
                 'schedule',
-                'reminders',
+                'messages',
                 'reports',
                 'team',
                 'settings',

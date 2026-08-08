@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
 use Illuminate\Support\Facades\Storage;
 
 class Organization extends Model
@@ -380,5 +382,19 @@ class Organization extends Model
         $plan = $this->getPlanForSubsystem($subsystemKey);
 
         return $plan?->key === 'free';
+    }
+
+    public function supportTickets()
+    {
+        return $this->hasMany(
+            SupportTicket::class
+        );
+    }
+
+    public function notificationPreferences(): HasMany
+    {
+        return $this->hasMany(
+            OrganizationNotificationPreference::class
+        );
     }
 }

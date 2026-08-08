@@ -9,6 +9,8 @@ use App\Models\Subsystem;
 use App\Models\Organization;
 use App\Models\OrganizationFeatureUsage;
 
+use App\Exceptions\PlanLimitException;
+
 use Illuminate\Support\Facades\DB;
 
 class FeatureUsageService
@@ -241,8 +243,9 @@ class FeatureUsageService
                 $limit !== null &&
                 ($usage->used + $quantity) > $limit
             ) {
-                throw new \RuntimeException(
-                    'Feature limit exceeded.'
+                throw new PlanLimitException(
+                    $featureKey,
+                    $this->limitMessage($featureKey)
                 );
             }
 
@@ -274,5 +277,33 @@ class FeatureUsageService
             'remaining' => $limit === null ? null : max(0, $limit - $used),
             'unlimited' => $limit === null,
         ];
+    }
+
+
+    private function limitMessage(string $featureKey): string
+    {
+        return match ($featureKey) {
+
+            'agenda' =>
+            'Has alcanzado el límite mensual de citas de tu plan.',
+
+            'messages' =>
+            'Has alcanzado el límite mensual de mensajes de tu plan.',
+
+            'services' =>
+            'Has alcanzado el límite de servicios de tu plan.',
+
+            'clients' =>
+            'Has alcanzado el límite de clientes de tu plan.',
+
+            'team' =>
+            'Has alcanzado el límite de miembros del equipo.',
+
+            'branches' =>
+            'Has alcanzado el límite de sucursales de tu plan.',
+
+            default =>
+            'Has alcanzado el límite de esta función.',
+        };
     }
 }

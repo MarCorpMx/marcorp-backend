@@ -166,52 +166,42 @@ class MeController extends Controller
             ->with('plan')
             ->firstOrFail();
 
+        $plan = $orgSubsystem->plan;
+
         return response()->json([
-            'plan' => [
-                'key' => $orgSubsystem->plan->key,
-                'name' => $orgSubsystem->plan->name,
-                'price' => $orgSubsystem->plan->price,
+
+            'current_plan' => [
+
+                'key' => $plan->key,
+
+                'name' => $plan->name,
+
+                'description' => $plan->description,
+
+                'price' => $plan->price,
+
+                'original_price' => $plan->original_price,
+
+                'billing_period' => $plan->billing_period,
+
+                'support_level' => $plan->support_level,
+
+                'plan_type' => $plan->plan_type,
+
                 'started_at' => $orgSubsystem->started_at,
-                'is_paid' => (bool) $orgSubsystem->is_paid,
+
+                'renews_at' => $orgSubsystem->renews_at,
+
+                'trial_days' => $plan->trial_days,
+
+                'is_paid' => (bool)$orgSubsystem->is_paid,
+
+                'status' => 'active',
+
+                //'features' => 'falta'
+
             ]
+
         ]);
-    }
-
-    /**
-     * GET /api/me/plans
-     * Todos los planes disponibles para un subsistema, con features + límites
-     */
-    public function plans(Request $request)
-    {
-        $request->validate([
-            'subsystem' => 'required|string',
-        ]);
-
-        $subsystem = Subsystem::where('key', $request->subsystem)->firstOrFail();
-
-        $plans = Plan::with(['features' => function ($q) use ($subsystem) {
-            $q->where('subsystem_id', $subsystem->id)
-                ->where('is_enabled', true)
-                ->with('feature');
-        }])->get();
-
-        return response()->json(
-            $plans->map(function ($plan) {
-                return [
-                    'key' => $plan->key,
-                    'name' => $plan->name,
-                    'price' => $plan->price,
-                    'description' => $plan->description,
-                    'features' => $plan->features->map(function ($f) {
-                        return [
-                            'key' => $f->feature->key,
-                            'name' => $f->feature->name,
-                            'enabled' => (bool) $f->is_enabled,
-                            'limit' => $f->limit_value,
-                        ];
-                    })->values()
-                ];
-            })
-        );
     }
 }

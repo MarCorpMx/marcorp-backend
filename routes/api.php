@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\OnboardingController;
 
 use App\Http\Controllers\Api\OrganizationController;
 
+use App\Http\Controllers\Api\MeNotificationPreferenceController;
+
 use App\Http\Controllers\Api\MeController; // rombi falta verificar funciones
 use App\Http\Controllers\Api\BranchController;
 
@@ -39,6 +41,8 @@ use App\Http\Controllers\Api\PublicBooking\PublicBookingManageController;
 // Rutas para Account
 use App\Http\Controllers\Api\MeProfileController;
 use App\Http\Controllers\Api\MeSecurityController;
+use App\Http\Controllers\Api\MeUsageController;
+use App\Http\Controllers\Api\MeSupportController;
 
 
 // Publicos
@@ -191,8 +195,14 @@ Route::middleware([
 ])
     ->prefix('me')->group(function () {
 
+        /*
+        |--------------------------------------------------------------------------
+        | ACCOUNT
+        |--------------------------------------------------------------------------
+        */
+
         Route::get('/', [MeController::class, 'index']); // Lo consume AuthContextService (verificar)
-        // GET /api/me
+
 
         // Profile
         Route::get('/profile', [MeProfileController::class, 'index']); // Funcional
@@ -215,8 +225,44 @@ Route::middleware([
         ); // Funcional
 
 
+        // Subscription
+        Route::get('/subscription', [MeController::class, 'subscription']); // Funcional
+
+        // Usage
+        Route::get('/usage', [MeUsageController::class, 'index']); // Funcional
+
+        // Support
+
+        Route::get('/support', [MeSupportController::class, 'index']); // Funcional
+
+        Route::post('/support', [MeSupportController::class, 'store']); // Funcional
+
+        Route::get('/support/{ticket}', [MeSupportController::class, 'show']); // Funcional (Obtiene ticket + conversación)
+
+        Route::post('/support/{ticket}/messages', [MeSupportController::class, 'storeMessage']); // Funcional (Responder)
+
+        Route::post('/support/{ticket}/reopen', [MeSupportController::class, 'reopen']); // Funcional (Reabrir (sólo si está cerrado)s)
 
 
+
+        /*
+        |--------------------------------------------------------------------------
+        | NOTIFICATIONS (reglas para las notificaciones)
+        |--------------------------------------------------------------------------
+        */
+        //Route::get('/notification-rules', [NotificationController::class, 'index']);
+        //Route::patch('/notification-rules/{event}/{channel}', [NotificationController::class, 'toggle']);
+        //Route::patch('/notification-rules/{event}/{channel}/recipients', [NotificationController::class, 'updateRecipients']);
+
+        Route::get('/notification-preferences', [
+            MeNotificationPreferenceController::class,
+            'index'
+        ]); // Funcional
+
+        Route::put('/notification-preferences/{type}/{channel}', [
+            MeNotificationPreferenceController::class,
+            'update'
+        ]); // Funcional
 
         //Route::put('/', [MeController::class, 'update']);
 
@@ -229,18 +275,9 @@ Route::middleware([
         //Route::get('/usage', [MeController::class, 'usage']);
         // GET /api/me/usage (opcional, futuro)
 
-        //Route::get('/subscription', [MeController::class, 'subscription']);
-        // GET /api/me/subscription
 
-        //Route::get('/plans', [MeController::class, 'plans']);
-        // GET /api/me/plans
 
-        /*
-    |--------------------------------------------------------------------------
-    | BRANCHES (Sucursales de la organización)
-    |--------------------------------------------------------------------------
-    */
-        Route::get('/dashboard', [DashboardController::class, 'DataDashboard']);
+        Route::get('/dashboard', [DashboardController::class, 'DataDashboard']); // Funcional
 
 
         /*
@@ -403,15 +440,6 @@ Route::middleware([
             [StaffMemberNonWorkingDayController::class, 'index']
         );
 
-        /*Route::post(
-        '/staff-members/{staffMember}/non-working-days',
-        [StaffMemberNonWorkingDayController::class, 'store']
-    );*/
-
-        /*Route::delete(
-        '/staff-members/{staffMember}/non-working-days/{day}',
-        [StaffMemberNonWorkingDayController::class, 'destroy']
-    );*/
 
         /*
     |--------------------------------------------------------------------------
@@ -428,15 +456,6 @@ Route::middleware([
             [StaffMemberScheduleController::class, 'update']
         );
 
-
-        /*
-    |--------------------------------------------------------------------------
-    | NOTIFICATIONS (reglas para las notificaciones)
-    |--------------------------------------------------------------------------
-    */
-        Route::get('/notification-rules', [NotificationController::class, 'index']);
-        Route::patch('/notification-rules/{event}/{channel}', [NotificationController::class, 'toggle']);
-        Route::patch('/notification-rules/{event}/{channel}/recipients', [NotificationController::class, 'updateRecipients']);
 
 
         /*
@@ -491,6 +510,7 @@ Route::middleware([
     });
 
 
+
 /*
 |--------------------------------------------------------------------------
 | PUBLIC BOOKING (sin autenticación)
@@ -500,6 +520,14 @@ Route::middleware([
 Route::prefix('v1/public-booking')
     ->middleware(['throttle:60,1']) // Para PR 15, 1 -> 15 peticiones por minuto
     ->group(function () {
+
+        /*
+        |--------------------------------------------------------------------------
+        | Planes de ROMBI
+        |--------------------------------------------------------------------------
+        */
+        Route::get('/plans', [PublicPlansController::class, 'getPlans']);
+
         /*
         |--------------------------------------------------------------------------
         | Organization booking entry
@@ -611,6 +639,7 @@ Route::prefix('v1/public-booking')
     });
 
 
+
 /**
  * @deprecated
  * Legacy booking API.
@@ -620,9 +649,6 @@ Route::prefix('v1/public')
     ->middleware(['throttle:60,1'])
     ->group(function () {
 
-
-        // VERIFICAR SI ESTA RUTA SIRVE (si sirve, obtiene los planes que se usan en rombi, necesitamos cambiarla de lugar)
-        Route::get('/plans', [PublicPlansController::class, 'getPlans']); // Verificar si este sirve *****
 
         /*
         |--------------------------------------------------------------------------

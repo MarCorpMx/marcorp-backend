@@ -1,0 +1,35 @@
+info:
+  name: getSubscription
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/me/subscription?organization_id={{Organization-Id}}&subsystem=citas"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Bearer {{tokenLogin}}
+    - name: X-Organization-Id
+      value: "{{Organization-Id}}"
+    - name: X-Branch-Id
+      value: "{{Branch-Id}}"
+    - name: X-Subsystem-Id
+      value: "{{Subsystem-Id}}"
+  params:
+    - name: organization_id
+      value: "{{Organization-Id}}"
+      type: query
+    - name: subsystem
+      value: citas
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
