@@ -1103,8 +1103,6 @@ class ServiceController extends Controller
             ]
         );
 
-        //organizations/{organization_id}/{branch_id}/services/variants/{variant_id}/image.webp
-
         // Borrar imagen anterior
         if ($variant->image_url) {
 

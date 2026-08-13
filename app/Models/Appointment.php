@@ -44,7 +44,9 @@ class Appointment extends Model
 
         'base_price',
         'discount_amount',
+        'booked_price',
         'final_price',
+        'tip_amount',
 
         'deposit_amount',
         'deposit_status',
@@ -83,10 +85,15 @@ class Appointment extends Model
 
         'is_exception' => 'boolean',
 
+
         'base_price' => 'decimal:2',
         'discount_amount' => 'decimal:2',
+        'booked_price' => 'decimal:2',
         'final_price' => 'decimal:2',
+        'tip_amount' => 'decimal:2',
+
         'deposit_amount' => 'decimal:2',
+
 
         'branch_snapshot' => 'array',
     ];
@@ -165,6 +172,16 @@ class Appointment extends Model
             'staff_member_id'
         );
     }
+    public function staffMember(): BelongsTo
+    {
+        return $this->belongsTo(
+            StaffMember::class,
+            'staff_member_id'
+        );
+    }
+
+
+
 
     public function client()
     {

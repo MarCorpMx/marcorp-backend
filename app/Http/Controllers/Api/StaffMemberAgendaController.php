@@ -192,6 +192,7 @@ class StaffMemberAgendaController extends Controller
         |----------------------------------------------------------
         */
         if ($isOnboarding) {
+
             $validated = $request->validate(
                 [
                     'appointment_duration' => ['required', 'integer', Rule::in([15, 30, 60])],

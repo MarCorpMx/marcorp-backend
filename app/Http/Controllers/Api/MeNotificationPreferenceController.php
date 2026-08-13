@@ -3,10 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-
-use Illuminate\Http\Request;
-
 use App\Services\OrganizationNotificationPreferenceService;
+use Illuminate\Http\Request;
 
 class MeNotificationPreferenceController extends Controller
 {
@@ -14,6 +12,7 @@ class MeNotificationPreferenceController extends Controller
     public function __construct(
         protected OrganizationNotificationPreferenceService $notificationPreferenceService,
     ) {}
+
 
     public function index(Request $request)
     {
@@ -36,6 +35,23 @@ class MeNotificationPreferenceController extends Controller
 
         $organization = $request->attributes->get('organization');
 
-        dd('vamos con el update');
+        $validated = $request->validate([
+            'recipient_type' => ['required', 'string', 'in:client,admin',],
+            'is_enabled' => ['required', 'boolean',],
+        ]);
+
+        $preference =
+            $this->notificationPreferenceService->update(
+                organization: $organization,
+                type: $type,
+                channel: $channel,
+                recipientType: $validated['recipient_type'],
+                isEnabled: $validated['is_enabled'],
+            );
+
+        return response()->json([
+            'message' => 'Preferencia actualizada correctamente.',
+            'data' => $preference,
+        ]);
     }
 }

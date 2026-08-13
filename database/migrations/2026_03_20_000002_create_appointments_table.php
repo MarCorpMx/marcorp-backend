@@ -139,12 +139,23 @@ return new class extends Migration
             | Pricing snapshot
             |--------------------------------------------------------------------------
             */
+
+            // Precio original del servicio al reservar
             $table->decimal('base_price', 8, 2);
 
+            // Descuento aplicado al momento de reservar
             $table->decimal('discount_amount', 8, 2)
                 ->default(0);
 
+            // Precio que el cliente aceptó al reservar
+            $table->decimal('booked_price', 8, 2);
+
+            // Importe real cobrado al completar la cita
             $table->decimal('final_price', 8, 2);
+
+            // Propina
+            $table->decimal('tip_amount', 8, 2)
+                ->default(0);
 
             /*
             |--------------------------------------------------------------------------
@@ -153,6 +164,20 @@ return new class extends Migration
             */
             $table->decimal('deposit_amount', 8, 2)
                 ->nullable();
+
+            // Servicio:              $500
+            // Descuento:             $100
+            // Precio reservado:      $400
+            // Venta real:            $700
+            // Propina:               $100
+
+            // base_price       = 500
+            // discount_amount  = 100
+            // booked_price     = 400
+            // final_price      = 700
+            // tip_amount       = 100
+
+
 
             $table->enum('deposit_status', [
                 'not_required',

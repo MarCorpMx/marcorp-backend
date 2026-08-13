@@ -212,5 +212,11 @@ class User extends Authenticatable implements MustVerifyEmail
             SupportMessage::class
         );
     }
-    
+
+    // Para reestablecer contraseña
+    public function sendPasswordResetNotification($token): void
+    {
+        app(\App\Services\PasswordResetNotificationService::class)
+            ->send($this, $token);
+    }
 }

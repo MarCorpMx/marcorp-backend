@@ -13,9 +13,14 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\RateLimiter;
 
+use App\Http\Controllers\Concerns\ResolvesOrganization;
+
 
 class OnboardingController extends Controller
 {
+
+    use ResolvesOrganization;
+
     /**
      * Reenvío público (sin sesión)
      */
@@ -102,8 +107,8 @@ class OnboardingController extends Controller
     public function status(Request $request)
     {
         $user = $request->user();
-
-        $organization = $user->organizations()->first();
+        //$organization = $user->organizations()->first();
+        $organization = $this->getOrganization($request);
 
         return response()->json([
             'verified' => $user->hasVerifiedEmail(),
@@ -118,7 +123,7 @@ class OnboardingController extends Controller
     }
 
     /**
-     * Avance
+     * Avance - NO SE USA HASTA EL MOMENTO
      */
     public function advance(Request $request)
     {
@@ -127,7 +132,8 @@ class OnboardingController extends Controller
         ]);
 
         $user = $request->user();
-        $organization = $user->organizations()->first();
+        //$organization = $user->organizations()->first();
+        $organization = $request->attributes->get('organization');
 
         if (!$organization) {
             return response()->json(['message' => 'Organization not found'], 404);
@@ -162,8 +168,11 @@ class OnboardingController extends Controller
      */
     public function complete(Request $request)
     {
+
+        $organization = $this->getOrganization($request);
         $user = $request->user();
-        $organization = $user->organizations()->first();
+        //$organization = $user->organizations()->first();
+
 
         // Seguridad: no puede completar si no llegó al final
         if ($organization->onboarding_step !== Organization::ONBOARDING_COMPLETED) {

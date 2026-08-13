@@ -1,0 +1,38 @@
+info:
+  name: Summary
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/me/reports/summary?from=2026-08-01&to=2026-08-10&staff_id=3"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Bearer {{tokenLogin}}
+    - name: X-Organization-Id
+      value: "{{Organization-Id}}"
+    - name: X-Branch-Id
+      value: "{{Branch-Id}}"
+    - name: X-Subsystem-Id
+      value: "{{Subsystem-Id}}"
+  params:
+    - name: from
+      value: 2026-08-01
+      type: query
+    - name: to
+      value: 2026-08-10
+      type: query
+    - name: staff_id
+      value: "3"
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

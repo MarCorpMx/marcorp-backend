@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Organization;
+use App\Models\OrganizationAddon;
 use App\Models\PlanSubsystemFeature;
 use App\Models\Subsystem;
 use App\Models\Feature;
@@ -25,7 +26,7 @@ class FeatureService
         ?int $userId
     ) {
 
-        // 🔥 SI NO HAY PLAN → NO HAY FEATURES
+        // SI NO HAY PLAN → NO HAY FEATURES
         if (!$planId) {
             return collect();
         }
@@ -44,48 +45,117 @@ class FeatureService
             )
             : 'owner';
 
+        /*
+        |--------------------------------------------------------------------------
+        | ADDONS ACTIVOS DE LA ORGANIZACIÓN
+        |--------------------------------------------------------------------------
+        */
+        $addons = OrganizationAddon::where('organization_id', $organizationId)
+            ->where('status', 'active')
+            ->where(function ($q) {
+                $q->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            })
+            ->get()
+            ->groupBy('key');
+
+
         $cacheKey = "features:org:{$organizationId}:subsystem:{$subsystemId}:plan:{$planId}:role:{$roleKey}";
 
-        return Cache::remember($cacheKey, $this->cacheTtl, function () use ($subsystemId, $planId, $roleKey) {
+        return Cache::remember(
+            $cacheKey,
+            $this->cacheTtl,
+            function () use (
+                $subsystemId,
+                $planId,
+                $roleKey,
+                $addons
+            ) {
 
-            $features = Feature::where('subsystem_id', $subsystemId)
-                ->orderBy('sort_order')
-                ->get()
-                ->keyBy('id');
+                $features = Feature::where('subsystem_id', $subsystemId)
+                    ->orderBy('sort_order')
+                    ->get()
+                    ->keyBy('id');
 
-            $planFeatures = PlanSubsystemFeature::where('subsystem_id', $subsystemId)
-                ->where('plan_id', $planId)
-                ->get()
-                ->keyBy('feature_id');
+                $planFeatures = PlanSubsystemFeature::where('subsystem_id', $subsystemId)
+                    ->where('plan_id', $planId)
+                    ->get()
+                    ->keyBy('feature_id');
 
-            return $features->map(function ($feature) use ($planFeatures, $roleKey) {
+                return $features->map(function ($feature) use (
+                    $planFeatures,
+                    $roleKey,
+                    $addons
+                ) {
 
-                $planFeature = $planFeatures->get($feature->id);
+                    $planFeature = $planFeatures->get($feature->id);
 
-                $isEnabledByPlan = $planFeature?->is_enabled ?? false;
-                $isVisible = $planFeature?->is_visible ?? false;
-                $limit = $planFeature?->limit_value ?? null;
+                    $isEnabledByPlan = $planFeature?->is_enabled ?? false;
+                    $isVisible = $planFeature?->is_visible ?? false;
+                    /*
+                    |--------------------------------------------------------------------------
+                    | LÍMITE DEL PLAN
+                    |--------------------------------------------------------------------------
+                    */
+                    $limit = $planFeature?->limit_value ?? null;
 
-                $roleAllows = $this->checkRoleAccess($feature->key, $roleKey);
+                    /*
+                    |--------------------------------------------------------------------------
+                    | ADDON CORRESPONDIENTE
+                    |--------------------------------------------------------------------------
+                    */
 
-                return [
-                    'key' => $feature->key,
-                    'label' => $feature->menu_label ?? $feature->name,
-                    'description' => $feature->description,
-                    'route' => $feature->menu_route,
-                    'icon' => $feature->menu_icon,
+                    $addonKey = match ($feature->key) {
 
-                    'enabled' => $roleAllows && $isEnabledByPlan,
-                    'visible' => $isVisible,
+                        'team' => 'extra_staff',
 
-                    'limit' => $limit,
+                        'reminders' => 'extra_reminders',
 
-                    'parent' => $feature->parent_key,
-                    'sort_order' => $feature->sort_order,
-                    'is_core' => $feature->is_core,
-                ];
-            })->values();
-        });
+                        'notifications' => 'extra_notifications',
+
+                        default => null,
+                    };
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | LÍMITE FINAL
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $finalLimit = $limit;
+
+                    if ($limit !== null && $addonKey) {
+
+                        $extra = $addons
+                            ->get($addonKey, collect())
+                            ->sum('quantity');
+
+                        $finalLimit = $limit + $extra;
+                    }
+
+
+                    $roleAllows = $this->checkRoleAccess($feature->key, $roleKey);
+
+                    return [
+                        'key' => $feature->key,
+                        'label' => $feature->menu_label ?? $feature->name,
+                        'description' => $feature->description,
+                        'route' => $feature->menu_route,
+                        'icon' => $feature->menu_icon,
+
+                        'enabled' => $roleAllows && $isEnabledByPlan,
+                        'visible' => $isVisible,
+
+                        'limit' => $limit,
+                        'final_limit' => $finalLimit,
+
+                        'parent' => $feature->parent_key,
+                        'sort_order' => $feature->sort_order,
+                        'is_core' => $feature->is_core,
+                    ];
+                })->values();
+            }
+        );
     }
 
     /*

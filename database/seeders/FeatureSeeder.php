@@ -96,7 +96,7 @@ class FeatureSeeder extends Seeder
                 'description' => 'Reportes y métricas',
                 'menu_label' => 'Reportes',
                 'menu_route' => '/sistemas/citas/reportes',
-                'menu_icon' => 'BarChart',
+                'menu_icon' => 'BarChart3',
                 'sort_order' => 8,
             ],
             [

@@ -5,6 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+
+use Illuminate\Support\Facades\Storage;
+
 class StaffMember extends Model
 {
     use HasFactory;
@@ -202,5 +205,16 @@ class StaffMember extends Model
     {
         return $this->recurringBlocks()
             ->where('branch_id', $branchId);
+    }
+
+    public function getAvatarAttribute($value): ?string
+    {
+        if (!$value) {
+            return null;
+        }
+
+        return url(
+            Storage::url($value)
+        );
     }
 }

@@ -21,7 +21,18 @@ class ResolveOrganization
             ], 400);
         }
 
-        $organization = \App\Models\Organization::find($organizationId);
+        /*$organization = \App\Models\Organization::find($organizationId);
+        if (!$organization) {
+            return response()->json([
+                'message' => 'Organización inválida'
+            ], 404);
+        }*/
+
+        // Margarita (implementacion 11/08/2016)
+        $organization = $request->user()
+            ->organizations()
+            ->where('organizations.id', $organizationId)
+            ->first();
 
         if (!$organization) {
             return response()->json([

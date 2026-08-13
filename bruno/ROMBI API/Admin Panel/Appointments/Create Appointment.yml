@@ -1,0 +1,45 @@
+info:
+  name: Create Appointment
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/me/appointments"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Bearer {{tokenLogin}}
+    - name: X-Organization-Id
+      value: "{{Organization-Id}}"
+    - name: X-Branch-Id
+      value: "{{Branch-Id}}"
+    - name: X-Subsystem-Id
+      value: "{{Subsystem-Id}}"
+  body:
+    type: json
+    data: |-
+      {
+        "client_id": 1,
+        "pet_id": null,
+        "staff_member_id": 3,
+        "branch_service_variant_id": "2",
+        "notes": "La ostia de la lora 2",
+        "mode": "presential",
+        "notification_email_client": true,
+        "meeting_url": null,
+        "meeting_provider": null,
+        "start_datetime_local": "2026-08-14 20:00:00",
+        "timezone": "America/Mexico_City"
+        
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -15,8 +15,6 @@ use App\Models\BranchServiceVariant;
 use App\Models\BranchServiceVariantStaff;
 use App\Models\StaffMember;
 use App\Models\Client;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 use App\Http\Requests\StoreAppointmentRequest;
 
@@ -25,6 +23,13 @@ use App\Services\SubsystemResolver;
 use App\Services\FeatureService;
 use App\Services\AppointmentValidationService;
 use App\Services\AppointmentLimitService;
+
+use App\Services\Organization\OrganizationPlanService;
+
+use Carbon\Carbon;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 
 class AppointmentController extends Controller
@@ -37,7 +42,9 @@ class AppointmentController extends Controller
         protected SubsystemResolver $subsystemResolver,
         protected FeatureService $featureService,
         protected AppointmentValidationService $validationService,
-        protected AppointmentLimitService $appointmentLimitService
+        protected AppointmentLimitService $appointmentLimitService,
+        protected OrganizationPlanService $planService,
+
     ) {}
 
     /*
@@ -153,12 +160,17 @@ class AppointmentController extends Controller
             }
         }
 
+
+
         /*
         |----------------------------------------------------------------------
         | FILTRO POR RANGO (FULLCALENDAR)
         |----------------------------------------------------------------------
         */
         if ($request->filled('start') && $request->filled('end')) {
+
+            //Log::info('rango en fullcalendar', ['inicio' => $request->start, 'fin' => $request->end]);
+
 
             $query->where(function ($q) use ($request) {
 
@@ -179,11 +191,21 @@ class AppointmentController extends Controller
         |----------------------------------------------------------------------
         */ elseif ($request->filled('date')) {
 
-            $query->whereDate(
-                'start_datetime',
-                $request->date
-            );
+            $timezone = $branch->timezone;
+
+            $startOfDay = Carbon::createFromFormat(
+                'Y-m-d',
+                $request->date,
+                $timezone
+            )->startOfDay();
+
+            $endOfDay = $startOfDay->copy()->addDay();
+
+            $query->where('start_datetime', '>=', $startOfDay->utc())
+                ->where('start_datetime', '<', $endOfDay->utc());
         }
+
+
 
         /*
         |----------------------------------------------------------------------
@@ -218,6 +240,13 @@ class AppointmentController extends Controller
 
         $user = $request->user();
 
+        $plan = $this->planService
+            ->getPlan(
+                $organization,
+                'citas'
+            );
+
+
         /*
         |--------------------------------------------------------------------------
         | Validamos permisos de acceso
@@ -248,6 +277,22 @@ class AppointmentController extends Controller
         // Validaciones de payload
         $validated = $request->validated();
 
+
+        /*
+        |--------------------------------------------------------------------------
+        | Validar citas recurrentes según el plan
+        |--------------------------------------------------------------------------
+        */
+        if (
+            !empty($validated['recurring'])
+            && $plan->key === 'free'
+        ) {
+            abort(
+                422,
+                'Las citas recurrentes no están disponibles en el plan Free.'
+            );
+        }
+
         // Validaciones cliente - staff - variant - canProvideVariant
         $resultCreate = $this->validationService
             ->validateAdminCreate(
@@ -272,7 +317,8 @@ class AppointmentController extends Controller
                 'origin' => 'admin_panel',
                 'note' => $validated['notes'] ?? null,
                 'send_notifications' => true,
-                'notify_client' => true,
+                //notify_client' => true,
+                'notify_client' => $validated['notification_email_client'] ?? true,
                 'notify_internal' => false,
             ]
         );

@@ -248,46 +248,52 @@ class AppointmentNotificationService
 
         $manageUrl = $this->buildManageUrl($appointment);
 
-        // Inicio - quitar
-        Log::info('manageURL', ['url' => $manageUrl]);
 
-        if ($tokens) {
+        /*
+        |--------------------------------------------------------------------------
+        | Verificar si esta operación requiere crédito de mensajes
+        |--------------------------------------------------------------------------
+        |
+        | Si el cliente NO será notificado y tampoco hay notificaciones
+        | internas, no tiene sentido consumir un crédito.
+        |
+        | En public_web normalmente ambas serán true, por lo que el
+        | comportamiento actual se mantiene intacto.
+        |
+        */
 
-            $confirmUrl =
-                $this->buildTokenUrl(
-                    $appointment,
-                    $tokens['confirm']->token
+        $notifyClient = $options['notify_client'] ?? true;
+        $notifyInternal = $options['notify_internal'] ?? true;
+
+        $shouldConsumeMessageCredit =
+            $notifyClient ||
+            $notifyInternal;
+
+
+        if ($shouldConsumeMessageCredit) {
+
+            try {
+
+                $this->featureUsageService->consume(
+                    $organization,
+                    'citas',
+                    'messages'
+                );
+            } catch (\RuntimeException $e) {
+
+                Log::info(
+                    'Monthly notification limit reached. No hay créditos de mensajes disponibles.',
+                    [
+                        'organization_id' => $organization->id,
+                        'appointment_id' => $appointment->id,
+                        'source' => $appointment->source,
+                        'notify_client' => $notifyClient,
+                        'notify_internal' => $notifyInternal,
+                    ]
                 );
 
-            $cancelUrl =
-                $this->buildTokenUrl(
-                    $appointment,
-                    $tokens['cancel']->token
-                );
-
-            Log::info('TokensCorreoStaff', ['confirm' => $confirmUrl, 'cancel' => $cancelUrl]);
-        }
-        // Fin - quitar
-
-        // verificar el límite
-        try {
-
-            $this->featureUsageService->consume(
-                $organization,
-                'citas',
-                'messages'
-            );
-        } catch (\RuntimeException $e) {
-
-            Log::info(
-                'Monthly reminder limit reached. Ya no tiene notificaciones por este mes',
-                [
-                    'organization_id' => $organization->id,
-                    'appointment_id' => $appointment->id,
-                ]
-            );
-
-            return;
+                return;
+            }
         }
 
         /*
@@ -337,8 +343,6 @@ class AppointmentNotificationService
         | INTERNO
         |--------------------------------------------------------------------------
         */
-
-
         if ($options['notify_internal'] ?? true) {
 
             $confirmUrl = null;

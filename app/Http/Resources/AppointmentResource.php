@@ -12,6 +12,8 @@ class AppointmentResource extends JsonResource
         return [
             'id' => $this->id,
 
+            'timezone' => $this->timezone,
+
             'start' => $this->start_datetime->toIso8601String(),
             'end'   => $this->end_datetime->toIso8601String(),
 

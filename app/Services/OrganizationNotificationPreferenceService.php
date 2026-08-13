@@ -248,7 +248,7 @@ class OrganizationNotificationPreferenceService
 
             NotificationTypes::APPOINTMENT_RESCHEDULED,
 
-            NotificationTypes::APPOINTMENT_REMINDER,
+            //NotificationTypes::APPOINTMENT_REMINDER,
 
         ];
 

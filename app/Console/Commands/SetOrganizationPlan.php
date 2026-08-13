@@ -38,7 +38,7 @@ class SetOrganizationPlan extends Command
             return;
         }
 
-        // 🔥 Obtener subsystem (citas)
+        // Obtener subsystem (citas)
         $subsystem = Subsystem::where('key', 'citas')->first();
 
         if (!$subsystem) {
@@ -46,7 +46,7 @@ class SetOrganizationPlan extends Command
             return;
         }
 
-        // 🔥 Obtener plan
+        // Obtener plan
         $plan = Plan::where('key', $planKey)
             ->where('subsystem_id', $subsystem->id)
             ->first();
@@ -56,7 +56,7 @@ class SetOrganizationPlan extends Command
             return;
         }
 
-        // 🔥 Actualizar organization_subsystems (pivot)
+        // Actualizar organization_subsystems (pivot)
         $org->subsystems()
             ->updateExistingPivot($subsystem->id, [
                 'plan_id' => $plan->id,
@@ -68,10 +68,10 @@ class SetOrganizationPlan extends Command
 
         $this->info("Plan actualizado a {$plan->name}");
 
-        // 🔥 Limpiar cache
+        // Limpiar cache
         $this->featureService->clearCache();
 
-        // 🔥 ENFORCEMENT (lo importante)
+        // ENFORCEMENT (lo importante)
         $this->enforcer->enforce($org);
 
         $this->info('Enforcement aplicado correctamente');

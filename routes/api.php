@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\OnboardingController;
+use App\Http\Controllers\Api\PasswordResetController;
 
 use App\Http\Controllers\Api\OrganizationController;
 
 use App\Http\Controllers\Api\MeNotificationPreferenceController;
+use App\Http\Controllers\Api\MeReportController;
 
 use App\Http\Controllers\Api\MeController; // rombi falta verificar funciones
 use App\Http\Controllers\Api\BranchController;
@@ -43,6 +45,9 @@ use App\Http\Controllers\Api\MeProfileController;
 use App\Http\Controllers\Api\MeSecurityController;
 use App\Http\Controllers\Api\MeUsageController;
 use App\Http\Controllers\Api\MeSupportController;
+
+// Rutas temporales de administración
+use App\Http\Controllers\Admin\AdminTemporalController;
 
 
 // Publicos
@@ -122,6 +127,14 @@ Route::prefix('auth')->group(function () {
     Route::post('/resend-verification', [OnboardingController::class, 'resendPublic'])
         ->middleware('throttle:3,1'); // más agresivo
 
+    // Recuperación de contraseña
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])
+        ->middleware('throttle:5,1');
+
+    // Restablecimiento de contraseña
+    Route::post('/reset-password', [PasswordResetController::class, 'reset'])
+        ->middleware('throttle:5,1');
+
     // Autenticados
     Route::middleware('auth:sanctum')->group(function () {
 
@@ -137,7 +150,10 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-Route::middleware('auth:sanctum')
+Route::middleware([
+    'auth:sanctum',
+    'organization',
+])
     ->prefix('onboarding')
     ->group(function () {
 
@@ -194,6 +210,17 @@ Route::middleware([
     'subsystem'
 ])
     ->prefix('me')->group(function () {
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | TEMPORAL - ADMIN (creación de demos, actualizacion de planes)
+        |--------------------------------------------------------------------------
+        */
+        Route::get('/admin/organizations', [AdminTemporalController::class, 'show']); // Funcional - Temporal
+        Route::post('/admin/organizations/change-plan', [AdminTemporalController::class, 'changePlan']); // Funcional - Temporal
+        Route::post('/admin/demo-organizations', [AdminTemporalController::class, 'createDemo']); // Funcional - Temporal
+        
 
         /*
         |--------------------------------------------------------------------------
@@ -259,10 +286,51 @@ Route::middleware([
             'index'
         ]); // Funcional
 
+
         Route::put('/notification-preferences/{type}/{channel}', [
             MeNotificationPreferenceController::class,
             'update'
         ]); // Funcional
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | REPORTS
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get('/reports/summary', [
+            MeReportController::class,
+            'summary'
+        ]); // Funcional
+
+        Route::get('/reports/appointments', [
+            MeReportController::class,
+            'appointments'
+        ]); // Funcional
+
+        Route::get('/reports/revenue', [
+            MeReportController::class,
+            'revenue'
+        ]); // Funcional
+
+        Route::get('/reports/clients', [
+            MeReportController::class,
+            'clients'
+        ]); // Funcional
+
+        Route::get('/reports/services', [
+            MeReportController::class,
+            'services'
+        ]); // Funcional
+
+        Route::get('/reports/branches', [
+            MeReportController::class,
+            'branches'
+        ]); // Funcional
+
+
+
 
         //Route::put('/', [MeController::class, 'update']);
 
@@ -308,21 +376,22 @@ Route::middleware([
     | TEAM (admins, staff, recepcionistas, invitados)
     |--------------------------------------------------------------------------
     */
-        Route::get('/team', [TeamController::class, 'index']); // rombi
-        Route::post('/team', [TeamController::class, 'store']); // rombi
-        Route::put('/team/{id}', [TeamController::class, 'update']); // rombi - sin uso aun
+        Route::get('/team', [TeamController::class, 'index']); // Funcional
+        Route::post('/team', [TeamController::class, 'store']); // Funcional
+        Route::put('/team/{id}', [TeamController::class, 'update']); // Funcional
         // Activa / Desactiva a miembro del equipo
-        Route::patch('/team/{id}/toggle-access', [TeamController::class, 'toggleAccess']);
+        Route::patch('/team/{id}/toggle-access', [TeamController::class, 'toggleAccess']); // Funcional
         //Route::post('/team/{id}/suspend', [TeamController::class, 'suspend']);
         //Route::post('/team/{id}/activate', [TeamController::class, 'activate']);
+        Route::delete('/team/{id}/avatar', [TeamController::class, 'deleteAvatar']);
 
 
         /*
-    |--------------------------------------------------------------------------
-    | APPOINTMENTS (CITAS DEL USUARIO AUTENTICADO)
-    |--------------------------------------------------------------------------
-    */
-        Route::get('/appointments', [\App\Http\Controllers\Api\AppointmentController::class, 'index']);
+        |--------------------------------------------------------------------------
+        | APPOINTMENTS (CITAS DEL USUARIO AUTENTICADO)
+        |--------------------------------------------------------------------------
+        */
+        Route::get('/appointments', [AppointmentController::class, 'index']); // Funcional
 
         // Crear la cita michelle
         Route::post('/appointments', [AppointmentController::class, 'store']);

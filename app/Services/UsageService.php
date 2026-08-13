@@ -171,7 +171,7 @@ class UsageService
 
                 $q->whereNull('r.key')
                     ->orWhereNotIn('r.key', [
-                        'owner',
+                        //'owner',
                         'root'
                     ]);
             })

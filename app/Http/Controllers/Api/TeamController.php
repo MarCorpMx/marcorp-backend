@@ -16,6 +16,12 @@ use Illuminate\Support\Facades\Hash;
 
 use App\Services\FeatureService;
 
+// Para imágenes
+use Intervention\Image\ImageManager;
+use Intervention\Image\Encoders\WebpEncoder;
+use Intervention\Image\Drivers\Gd\Driver;
+use Illuminate\Support\Facades\Storage;
+
 
 class TeamController extends Controller
 {
@@ -69,9 +75,8 @@ class TeamController extends Controller
 
             ->leftJoin('users as u', 'u.id', '=', 'bua.user_id')
 
-            // 🔥 AQUÍ VA
             ->leftJoin('organization_users as ou', function ($join) use ($organization) {
-                $join->on('ou.user_id', '=', 'u.id') // 👈 importante usar u.id
+                $join->on('ou.user_id', '=', 'u.id') // importante usar u.id
                     ->where('ou.organization_id', '=', $organization->id);
             })
 
@@ -149,6 +154,8 @@ class TeamController extends Controller
                 'sm.last_name',
                 'sm.email',
                 'sm.phone',
+
+                'sm.avatar',
 
                 'sm.title',
                 'sm.specialty',
@@ -239,6 +246,10 @@ class TeamController extends Controller
                     ? json_decode($m->phone)
                     : null,
 
+                'avatar' => $m->avatar
+                    ? url(Storage::url($m->avatar))
+                    : null,
+
                 'title' => $m->title,
                 'specialty' => $m->specialty,
                 'bio' => $m->bio,
@@ -300,11 +311,16 @@ class TeamController extends Controller
             ], 400);
         }
 
+        /*
+        |----------------------------------------------------------
+        | Validación
+        |----------------------------------------------------------
+        */
         $data = $request->validate([
             'first_name' => 'required|string|max:100',
             'last_name'  => 'nullable|string|max:100',
             'email'      => 'nullable|email|max:150',
-            'phone'      => 'nullable',
+            'phone' => 'nullable|json',
 
             'title'      => 'nullable|string|max:150',
             'specialty'  => 'nullable|string|max:150',
@@ -322,22 +338,44 @@ class TeamController extends Controller
 
             'username'   => 'nullable|string|min:4|max:50',
             'password'   => 'nullable|string|min:8|max:15',
+
+            /*
+            | Avatar
+            */
+            'avatar' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:5120',
+            ],
+        ], [
+            'avatar.image' => 'El archivo seleccionado no es una imagen válida.',
+            'avatar.mimes' => 'La imagen debe estar en formato JPG, JPEG, PNG o WEBP.',
+            'avatar.max'   => 'La imagen no puede superar los 5 MB.',
         ]);
 
         DB::beginTransaction();
 
         try {
 
+            $phone = !empty($data['phone'])
+                ? json_decode($data['phone'], true)
+                : null;
+
             /*
             |------------------------------------------------------------------
             | 1. VALIDAR LÍMITE (ORGANIZACIÓN)
             |------------------------------------------------------------------
             */
-            $limit = $this->featureService->limit(
+
+            //$this->featureService->limit
+            $limit = $this->featureService->finalLimit(
                 $organization,
                 $userAuth->id,
-                'citas.team'
+                'citas.team',
+                'extra_staff'
             );
+
 
             $currentCount = DB::table('staff_members as sm')
 
@@ -347,19 +385,32 @@ class TeamController extends Controller
                 ->where('sm.organization_id', $organization->id)
                 ->where('sm.is_active', true)
 
-                ->where(function ($q) {
+                /*->where(function ($q) {
                     $q->whereNull('r.key')
                         ->orWhereNotIn('r.key', ['owner', 'root']);
+                })*/
+                ->where(function ($q) {
+                    $q->whereNull('r.key')
+                        ->orWhere('r.key', '!=', 'root');
                 })
 
                 ->distinct('sm.id')
                 ->count('sm.id');
 
+
+
             if ($limit !== null && $currentCount >= $limit) {
                 return response()->json([
-                    'message' => 'Has alcanzado el límite de personal activo de tu plan. Desactiva un miembro o mejora tu plan.'
-                ], 403);
+                    "message" => "Has alcanzado el límite de profesionales de tu plan.",
+                    "code" => "PLAN_LIMIT_REACHED",
+                    "limit" => $limit,
+                    "current" => $currentCount,
+                    "resource" => "staff",
+                    "upgrade_required" => true,
+                    //'message' => 'Has alcanzado el límite de personal activo de tu plan. Desactiva un miembro o mejora tu plan.'
+                ], 422);
             }
+
 
             /*
             |------------------------------------------------------------------
@@ -401,6 +452,7 @@ class TeamController extends Controller
 
                 //  validar username único global
                 $usernameExists = User::where('username', $data['username'])->exists();
+
                 if ($usernameExists) {
                     return response()->json([
                         'message' => 'El nombre de usuario ya está en uso'
@@ -418,12 +470,13 @@ class TeamController extends Controller
                         'last_name'  => $data['last_name'],
                         'email'      => $data['email'],
                         'password'   => Hash::make($data['password']),
-                        'phone'      => $data['phone'],
+                        //'phone'      => $data['phone'],
+                        'phone'      => $phone,
                         'status'     => 'active',
                     ]);
                 }
 
-                // relación con org
+                // relación con org (sirve para que el user trabaje en 2 orgas)
                 OrganizationUser::firstOrCreate([
                     'organization_id' => $organization->id,
                     'user_id' => $user->id,
@@ -444,7 +497,8 @@ class TeamController extends Controller
                 'name'       => trim($data['first_name'] . ' ' . $data['last_name']),
 
                 'email'      => $data['email'],
-                'phone'      => $data['phone'],
+                //'phone'      => $data['phone'] ?? null,
+                'phone'      => $phone,
 
                 'title'      => $data['title'],
                 'specialty'  => $data['specialty'],
@@ -456,7 +510,51 @@ class TeamController extends Controller
 
             /*
             |------------------------------------------------------------------
-            | 5. ASIGNAR A SUCURSALES
+            | 5. AVATAR
+            |------------------------------------------------------------------
+            */
+            if ($request->hasFile('avatar')) {
+
+                $manager = new ImageManager(
+                    new Driver()
+                );
+
+                $image = $manager->decode(
+                    $request->file('avatar')
+                );
+
+                $image->scaleDown(
+                    width: 800,
+                    height: 800
+                );
+
+                $encoded = $image->encode(
+                    new WebpEncoder(
+                        quality: 80
+                    )
+                );
+
+                $path =
+                    'organizations/' .
+                    $organization->id .
+                    '/staff/' .
+                    $staff->id .
+                    '/avatar.webp';
+
+                Storage::disk('public')->put(
+                    $path,
+                    (string) $encoded
+                );
+
+                $staff->update([
+                    'avatar' => $path,
+                ]);
+            }
+
+
+            /*
+            |------------------------------------------------------------------
+            | 6. ASIGNAR A SUCURSALES
             |------------------------------------------------------------------
             */
             $branches = $data['branches'] ?? [$branch->id];
@@ -476,7 +574,7 @@ class TeamController extends Controller
 
                 /*
                 |--------------------------------------------------------------
-                | 6. ACCESS POR BRANCH
+                | 7. ACCESS POR BRANCH
                 |--------------------------------------------------------------
                 */
                 if ($data['has_access']) {
@@ -509,6 +607,15 @@ class TeamController extends Controller
 
             DB::rollBack();
 
+            /*
+            |--------------------------------------------------------------
+            | Si el archivo ya fue guardado, eliminarlo
+            |--------------------------------------------------------------
+            */
+            if (isset($path) && Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
+            }
+
             return response()->json([
                 'message' => 'Error al crear miembro',
                 'error' => $e->getMessage()
@@ -532,7 +639,7 @@ class TeamController extends Controller
             'first_name' => 'required|string|max:100',
             'last_name'  => 'nullable|string|max:100',
             'email'      => 'nullable|email|max:150',
-            'phone'      => 'nullable',
+            'phone' => 'nullable|json',
             'title'      => 'nullable|string|max:150',
             'specialty'  => 'nullable|string|max:150',
             'bio'        => 'nullable|string',
@@ -546,11 +653,25 @@ class TeamController extends Controller
             // SOLO si va a dar acceso
             'username'   => 'nullable|string|min:4|max:50',
             'password'   => 'nullable|string|min:6|max:50',
+
+            /*
+            | Avatar
+            */
+            'avatar' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:5120',
+            ],
         ]);
 
         DB::beginTransaction();
 
         try {
+
+            $phone = !empty($data['phone'])
+                ? json_decode($data['phone'], true)
+                : null;
 
             [$type, $realId] = explode('-', $id);
 
@@ -567,13 +688,73 @@ class TeamController extends Controller
                 'last_name'  => $data['last_name'],
                 'name'       => trim($data['first_name'] . ' ' . $data['last_name']),
                 'email'      => $data['email'],
-                'phone'      => $data['phone'],
+                'phone'      => $phone,
                 'title'      => $data['title'],
                 'specialty'  => $data['specialty'],
                 'bio'        => $data['bio'],
                 'is_active'  => $data['is_active'] ?? true,
                 'is_public'  => $data['is_public'] ?? true,
             ]);
+
+            /*
+            |-------------------------------------------------------
+            | 1.1 IMAGEN DE PERFIL
+            |-------------------------------------------------------
+            | Si viene una imagen nueva:
+            | - borramos la anterior
+            | - procesamos
+            | - guardamos
+            |
+            | Si no viene:
+            | - no hacemos absolutamente nada
+            | - se conserva la imagen actual
+            |-------------------------------------------------------
+            */
+
+            if ($request->hasFile('avatar')) {
+
+                // Borrar imagen anterior
+                if ($staff->avatar) {
+                    Storage::disk('public')->delete($staff->avatar);
+                }
+
+                $manager = new ImageManager(
+                    new Driver()
+                );
+
+                $image = $manager->decode(
+                    $request->file('avatar')
+                );
+
+                // Reducir tamaño máximo
+                $image->scaleDown(
+                    width: 800,
+                    height: 800
+                );
+
+                // Convertir a WEBP
+                $encoded = $image->encode(
+                    new WebpEncoder(
+                        quality: 80
+                    )
+                );
+
+                $path =
+                    'organizations/' .
+                    $organization->id .
+                    '/staff/' .
+                    $staff->id .
+                    '/avatar.webp';
+
+                Storage::disk('public')->put(
+                    $path,
+                    (string) $encoded
+                );
+
+                $staff->update([
+                    'avatar' => $path
+                ]);
+            }
 
             /*
             |-------------------------------------------------------
@@ -608,7 +789,7 @@ class TeamController extends Controller
                             'last_name'  => $data['last_name'],
                             'email'      => $data['email'],
                             'password'   => Hash::make($data['password']),
-                            'phone'      => $data['phone'],
+                            'phone'      => $phone,
                             'status'     => 'active',
                         ]);
                     }
@@ -658,6 +839,17 @@ class TeamController extends Controller
                     ]
                 );
             } else {
+
+                $isOwner = BranchUserAccess::where('user_id', $staff->user_id)
+                    ->where('organization_id', $organization->id)
+                    ->whereHas('role', fn($q) => $q->whereIn('key', ['owner', 'root']))
+                    ->exists();
+
+                if ($isOwner) {
+                    return response()->json([
+                        'message' => 'No puedes desactivar acceso al propietario'
+                    ], 403);
+                }
 
                 /*
                 |---------------------------------------------
@@ -778,6 +970,80 @@ class TeamController extends Controller
                 'is_active' => $staff->fresh()->is_active
             ]
 
+        ]);
+    }
+
+    public function deleteAvatar(Request $request, string $id)
+    {
+
+        $organization = $this->getOrganization($request);
+        $user = $request->user();
+
+        /*
+        |----------------------------------------------------------
+        | Validamos permisos de acceso
+        |----------------------------------------------------------
+        */
+        if (!$this->featureService->can($organization, $request->user()->id, 'citas.team')) {
+            abort(403, 'No tienes acceso a la acción solicitada');
+        }
+
+        $role = BranchUserAccess::where('user_id', $user->id)
+            ->where('organization_id', $organization->id)
+            ->where('is_active', true)
+            ->with('role')
+            ->get()
+            ->pluck('role.key')
+            ->unique()
+            ->toArray();
+
+        $allowedRoles = ['root', 'owner', 'admin', 'receptionist'];
+
+        if (!collect($role)->intersect($allowedRoles)->isNotEmpty()) {
+            abort(403, 'No tienes permisos para realizar la acción solicitada');
+        }
+
+        /*
+        |----------------------------------------------------------
+        | Obtener ID real del staff
+        |----------------------------------------------------------
+        */
+        [, $realId] = explode('-', $id);
+
+        /*
+        |----------------------------------------------------------
+        | Buscar staff dentro de la organización
+        |----------------------------------------------------------
+        */
+        $staff = StaffMember::where('organization_id', $organization->id)
+            ->findOrFail($realId);
+
+        /*
+        |----------------------------------------------------------
+        | Eliminar archivo físico
+        |----------------------------------------------------------
+        */
+        if ($staff->getRawOriginal('avatar')) {
+
+            Storage::disk('public')
+                ->delete(
+                    $staff->getRawOriginal('avatar')
+                );
+        }
+
+        /*
+        |----------------------------------------------------------
+        | Limpiar BD
+        |----------------------------------------------------------
+        */
+        $staff->update([
+            'avatar' => null
+        ]);
+
+        $staff->refresh();
+
+        return response()->json([
+            'message' => 'Avatar eliminado'
         ]);
     }
 

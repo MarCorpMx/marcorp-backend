@@ -1,0 +1,34 @@
+info:
+  name: Create Demo Org
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/me/admin/demo-organizations"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Bearer {{tokenLoginRombi}}
+    - name: X-Organization-Id
+      value: "{{OrganizationRombi}}"
+    - name: X-Branch-Id
+      value: "{{BranchRombi}}"
+    - name: X-Subsystem-Id
+      value: "{{Subsystem-Id}}"
+  body:
+    type: json
+    data: |-
+      {
+        "plan": "premium"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

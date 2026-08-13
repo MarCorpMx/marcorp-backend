@@ -10,7 +10,7 @@ class RombiMailTemplatesSeeder extends Seeder
     public function run(): void
     {
         // ROMBI - Templates
-        
+
         /*
         |--------------------------------------------------------------------------
         | Bienvenida / Cliente
@@ -219,10 +219,10 @@ Verifica tu correo aquí:
 
 
         /*
-        |--------------------------------------------------------------------------
-        | Restablecer Contraseña / Cliente
-        |--------------------------------------------------------------------------
-        */
+|--------------------------------------------------------------------------
+| Autenticación - Restablecer contraseña
+|--------------------------------------------------------------------------
+*/
         NotificationTemplate::updateOrCreate(
             [
                 'organization_id' => null,
@@ -231,41 +231,208 @@ Verifica tu correo aquí:
             ],
             [
                 'layout_type' => 'rombi',
-                'name' => 'Password Reset',
-                'subject' => 'Restablece tu contraseña',
-                'body' => '
-<h2>Hola {{name}}</h2>
 
-<p>
-    Recibimos una solicitud para restablecer tu contraseña.
+                'name' => 'Restablecer contraseña',
+
+                'subject' => 'Restablece tu contraseña de ROMBI',
+
+                'body' => '
+
+<h2
+    style="
+        margin:0 0 8px 0;
+        font-size:24px;
+        line-height:1.3;
+        color:#111827;
+    "
+>
+    Restablece tu contraseña
+</h2>
+
+<p
+    style="
+        margin:0 0 24px 0;
+        color:#6b7280;
+        font-size:15px;
+    "
+>
+    Hola {{name}},
 </p>
 
-<br>
+<p>
+    Recibimos una solicitud para restablecer la contraseña de tu cuenta de
+    <strong>ROMBI</strong>.
+</p>
 
-<table cellpadding="0" cellspacing="0">
+<p>
+    Si realizaste esta solicitud, puedes crear una nueva contraseña utilizando
+    el siguiente botón:
+</p>
+
+<table
+    width="100%"
+    cellpadding="0"
+    cellspacing="0"
+    style="margin:30px 0;"
+>
 <tr>
-<td align="center" bgcolor="#10b981" style="border-radius:6px;">
-    <a href="{{reset_url}}" target="_blank"
-        style="display:inline-block;padding:12px 20px;font-size:14px;color:#ffffff;text-decoration:none;font-weight:bold;">
-        Restablecer contraseña
-    </a>
+<td align="center">
+
+<a
+    href="{{reset_url}}"
+    target="_blank"
+    style="
+        display:inline-block;
+        padding:14px 28px;
+        background:#10b981;
+        color:#ffffff;
+        text-decoration:none;
+        border-radius:999px;
+        font-size:15px;
+        font-weight:700;
+    "
+>
+    Restablecer contraseña
+</a>
+
 </td>
 </tr>
 </table>
 
-<p>
-    Si no solicitaste esto, puedes ignorar este mensaje.
-</p>
-        ',
-                'body_text' => '
-Hola {{name}}
+<div
+    style="
+        background:#f9fafb;
+        border:1px solid #e5e7eb;
+        border-radius:12px;
+        padding:18px;
+        margin:28px 0;
+    "
+>
 
-Restablece tu contraseña aquí:
+<p
+    style="
+        margin:0 0 8px 0;
+        font-weight:700;
+        color:#111827;
+    "
+>
+    ¿No solicitaste este cambio?
+</p>
+
+<p
+    style="
+        margin:0;
+        color:#6b7280;
+        font-size:14px;
+        line-height:1.6;
+    "
+>
+    No necesitas hacer nada. Puedes ignorar este correo y tu contraseña
+    permanecerá sin cambios.
+</p>
+
+</div>
+
+<p
+    style="
+        color:#6b7280;
+        font-size:14px;
+        line-height:1.6;
+    "
+>
+    Por seguridad, este enlace es temporal. Si ya no funciona, puedes
+    solicitar nuevamente el restablecimiento de tu contraseña desde ROMBI.
+</p>
+
+<div
+    style="
+        border-top:1px solid #e5e7eb;
+        margin:30px 0 24px 0;
+    "
+>
+</div>
+
+<p
+    style="
+        margin-bottom:8px;
+        font-size:13px;
+        font-weight:700;
+        color:#374151;
+    "
+>
+    ¿El botón no funciona?
+</p>
+
+<p
+    style="
+        margin-top:0;
+        font-size:12px;
+        line-height:1.6;
+        color:#6b7280;
+        word-break:break-all;
+    "
+>
+    Copia y pega el siguiente enlace en tu navegador:
+</p>
+
+<p
+    style="
+        margin:0;
+        font-size:12px;
+        line-height:1.6;
+        word-break:break-all;
+    "
+>
+    <a
+        href="{{reset_url}}"
+        style="
+            color:#10b981;
+            text-decoration:none;
+        "
+    >
+        {{reset_url}}
+    </a>
+</p>
+
+<p
+    style="
+        margin-top:32px;
+        color:#9ca3af;
+        font-size:13px;
+        line-height:1.6;
+    "
+>
+    Si tienes dudas o necesitas ayuda, puedes contactar al equipo de soporte
+    de ROMBI.
+</p>
+
+',
+
+                'body_text' => '
+
+Restablece tu contraseña de ROMBI
+
+Hola {{name}},
+
+Recibimos una solicitud para restablecer la contraseña de tu cuenta de ROMBI.
+
+Si realizaste esta solicitud, utiliza el siguiente enlace para crear una nueva contraseña:
+
 {{reset_url}}
-        ',
+
+¿No solicitaste este cambio?
+
+No necesitas hacer nada. Puedes ignorar este correo y tu contraseña permanecerá sin cambios.
+
+Por seguridad, este enlace es temporal. Si ya no funciona, puedes solicitar nuevamente el restablecimiento de tu contraseña desde ROMBI.
+
+Si tienes dudas o necesitas ayuda, puedes contactar al equipo de soporte de ROMBI.
+
+',
+
                 'is_active' => true,
             ]
-        );
+        ); // Fin Template
 
         /*
         |--------------------------------------------------------------------------
@@ -376,7 +543,5 @@ Actualiza aquí:
                 'is_active' => true,
             ]
         );
-
-        
     }
 }
