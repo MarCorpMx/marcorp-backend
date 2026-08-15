@@ -405,7 +405,8 @@ class AppointmentNotificationService
     public function sendConfirmed(
         Appointment $appointment,
         ?string $origin,
-        ?int $userId = null
+        ?int $userId = null,
+        ?string $note = null
     ): void {
 
         $appointment = $this->loadAppointment($appointment);
@@ -418,6 +419,7 @@ class AppointmentNotificationService
             $appointment,
             [
                 'manage_url' => $this->buildManageUrl($appointment),
+                'notes' => $note,
             ]
         );
 

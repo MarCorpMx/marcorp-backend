@@ -259,7 +259,6 @@ class AppointmentService
                 $client
             );
 
-
             /*throw ValidationException::withMessages([
                 'appointment' => ['estamos probando ando ']
             ]);*/
@@ -376,7 +375,11 @@ class AppointmentService
                 $tokens = $this->tokenService->generate($appointment);
             }
 
-            if ($sendNotifications) {
+
+            if (
+                $sendNotifications
+                && filled($client->email)
+            ) {
                 $this->notificationService->sendCreated(
                     $appointment,
                     $tokens,
@@ -693,260 +696,6 @@ class AppointmentService
         };
     }
 
-    public function createAppointment_bkp(
-        array $data,
-        Organization $organization,
-        StaffMember $staff,
-        BranchServiceVariant $variant,
-        array $options = []
-    ): Appointment {
-
-        return DB::transaction(function () use ($data, $organization, $staff, $variant, $options) {
-
-            $timezone = $data['timezone'];
-
-            $start = Carbon::parse(
-                $data['start_datetime_local'],
-                $timezone
-            )->utc();
-
-            $end = $start
-                ->copy()
-                ->addMinutes(
-                    $variant->duration_minutes
-                );
-
-            // No crear citas en fecha pasada    
-            if ($start->lt(now()->utc())) {
-                throw ValidationException::withMessages([
-                    'start_datetime_local' => [
-                        'No puedes crear citas en una fecha pasada.'
-                    ]
-                ]);
-            }
-
-            // Duración válida del servicio
-            if (
-                !$variant->duration_minutes ||
-                $variant->duration_minutes <= 0
-            ) {
-                throw ValidationException::withMessages([
-                    'service' => [
-                        'El servicio no tiene una duración válida.'
-                    ]
-                ]);
-            }
-
-            // Modalidad online (por el momento solo pondremos enlace para el panel-admin)
-            if ($options['source'] === 'admin_panel') {
-
-                if (
-                    $data['mode'] === 'online'
-                    &&
-                    empty($data['meeting_url'])
-                ) {
-                    throw ValidationException::withMessages([
-                        'meeting_url' => [
-                            'Debes indicar un enlace para la sesión.'
-                        ]
-                    ]);
-                }
-            }
-
-            // Verificar si staff acepta online
-            if (
-                $data['mode'] === 'online'
-                &&
-                !$staff->accepts_online
-            ) {
-                throw ValidationException::withMessages([
-                    'mode' => [
-                        'Este profesional no acepta sesiones en línea.'
-                    ]
-                ]);
-            }
-
-            // Verificar si staff acepta presencial
-            if (
-                $data['mode'] === 'presential'
-                &&
-                !$staff->accepts_presential
-            ) {
-                throw ValidationException::withMessages([
-                    'mode' => [
-                        'Este profesional no acepta sesiones presenciales.'
-                    ]
-                ]);
-            }
-
-            // Verificamos la disponiblidad
-            if ($options['source'] === 'admin_panel') {
-
-                try {
-                    $this->availabilityService->validateOrFail(
-                        $staff->id,
-                        $variant->branch_id,
-                        $start,
-                        $end,
-                        null,
-                        false,
-                        false
-                    );
-                } catch (Exception $e) {
-
-                    AvailabilityErrorHelper::throw(
-                        $e->getMessage()
-                    );
-                }
-            } else {
-
-                try {
-                    $this->availabilityService->validateOrFail(
-                        $staff->id,
-                        $variant->branch_id,
-                        $start,
-                        $end
-                    );
-                } catch (Exception $e) {
-
-                    AvailabilityErrorHelper::throw(
-                        $e->getMessage()
-                    );
-                }
-            }
-
-            // Cliente
-            $client = $this->resolveClient(
-                $data,
-                $organization
-            );
-
-            // Mascota
-            $pet = $this->resolvePet(
-                $data,
-                $organization,
-                $client
-            );
-
-
-            /*throw ValidationException::withMessages([
-                'appointment' => ['estamos probando ando ']
-            ]);*/
-
-            // Branch asociado a la variante del servicio
-            $branch = $variant->branch;
-
-            // Snapshot histórico de la sucursal
-            $branchSnapshot = [
-                'version' => 1,
-
-                'id' => $branch->id,
-                'name' => $branch->name,
-                'slug' => $branch->slug,
-
-                'phone' => $branch->phone,
-                'whatsapp_phone' => $branch->whatsapp_phone,
-                'email' => $branch->email,
-
-                'country' => $branch->country,
-                'state' => $branch->state,
-                'city' => $branch->city,
-                'zip_code' => $branch->zip_code,
-                'address' => $branch->address,
-
-                'latitude' => $branch->latitude,
-                'longitude' => $branch->longitude,
-
-                'timezone' => $branch->timezone,
-            ];
-
-            // Crear cita
-            $appointment = Appointment::create([
-                'organization_id' => $organization->id,
-                'branch_id' => $variant->branch_id,
-                'branch_snapshot' => $branchSnapshot,
-
-                'client_id' => $client->id,
-                'created_by' => $options['user_id'] ?? null,
-                'pet_id' => $pet?->id,
-
-                'staff_member_id' => $staff->id,
-
-                'branch_service_variant_id' => $variant->id,
-
-                'start_datetime' => $start,
-                'end_datetime' => $end,
-
-                'capacity_reserved' => $data['capacity'] ?? 1,
-
-                //'is_exception' => $options['is_exception'] ?? false,
-                'original_start_datetime' => $start,
-
-                'status' => $options['status'] ?? 'pending',
-                'source' => $options['source'] ?? 'public_web',
-
-                'notes' => $data['notes'] ?? null,
-
-                'mode' => $data['mode'] ?? $variant->mode,
-                'meeting_url' => $data['meeting_url'] ?? null,
-                'meeting_provider' => $data['meeting_provider'] ?? null,
-
-                'timezone' => $timezone,
-
-                'base_price' => $variant->price ?? 0,
-                'final_price' => $variant->price ?? 0,
-
-            ]);
-
-            // Consumir crédito de la agenda
-            $this->featureUsageService->consume(
-                $organization,
-                'citas',
-                'agenda'
-            );
-
-            $noteType = 'client_created';
-            $noteText = 'Cita creada desde el portal público';
-            if ($options['source'] == 'admin_panel') {
-                $noteType = 'staff_created';
-                $noteText = 'Cita creada por el personal';
-            }
-
-
-            /******************** IMPORTANTE SI LAS NOTAS ESTAN VACIAS GENERA ERROR */
-
-            // Generamos nota
-            $this->noteService->create(
-                appointment: $appointment,
-                userId: $options['user_id'] ?? null,
-                type: $noteType,
-                note: $noteText
-            );
-
-            // rombi -> desactivar acciones por plan
-            /*if (!$organization->hasFeature('appointment_email_actions')) {
-                $confirmUrl = null;
-                $cancelUrl = null;
-            }*/
-
-            // Generamos las notificaciones    
-
-            //Log::info('OmData', ['data' => $options]);
-
-            // Tokens (solo si aplica)
-            $tokens = null;
-            if ($options['with_tokens'] ?? true) {
-                $tokens = $this->tokenService->generate($appointment);
-            }
-
-            if ($options['send_notifications'] ?? true) {
-                $this->notificationService->sendCreated($appointment, $tokens, $options);
-            }
-
-            return $appointment;
-        });
-    }
-
 
     private function resolveClient(
         array $data,
@@ -1126,22 +875,49 @@ class AppointmentService
         string $source = 'admin',
         bool $sendNotifications = true
     ): Appointment {
-        $appointment->update(['status' => 'confirmed']);
+
+        $appointment->update([
+            'status' => 'confirmed',
+            'updated_by' => $data['user_id'] ?? null,
+        ]);
+
+        $reason = $data['reason'] ?? null;
+
+        $note = $source === 'email'
+            ? 'Cita confirmada desde enlace de correo'
+            : ($reason ?: 'Cita confirmada desde panel');
 
         $this->noteService->create(
             $appointment,
             $data['user_id'] ?? null,
             'confirmed',
-            $source === 'email'
-                ? 'Cita confirmada desde enlace de correo'
-                : ($data['reason'] ?? 'Cita confirmada desde panel')
+            $note
         );
 
-        if ($sendNotifications) {
+        // Nota para la notificación
+        $notificationNote = null;
+
+        if (
+            $source !== 'email'
+            && filled($reason)
+        ) {
+            $notificationNote = $reason;
+        }
+
+        if (
+            $sendNotifications
+            && filled($appointment->client?->email)
+        ) {
             if ($source === 'admin') {
                 $source = 'admin_panel';
             }
-            $this->notificationService->sendConfirmed($appointment, $source);
+
+            $this->notificationService->sendConfirmed(
+                $appointment,
+                $source,
+                $data['user_id'] ?? null,
+                $notificationNote
+            );
         }
 
         return $appointment;
@@ -1159,7 +935,6 @@ class AppointmentService
         bool $sendNotifications = true
     ): Appointment {
         // $sourse => admin | client | email
-
 
         $historyNote = match ($source) {
 
@@ -1202,12 +977,6 @@ class AppointmentService
 
         $this->tokenService->revoke($appointment);
 
-        /*$note = match ($source) {
-            'email' => 'Cita cancelada desde enlace de correo',
-            'client' => $data['reason'] ?? 'Cita cancelada por el cliente',
-            default => $data['reason'] ?? 'Cita cancelada desde panel de administrador',
-        };*/
-
         $this->noteService->create(
             $appointment,
             $data['user_id'] ?? null,
@@ -1217,7 +986,10 @@ class AppointmentService
             $historyNote
         );
 
-        if ($sendNotifications) {
+        if (
+            $sendNotifications
+            && filled($appointment->client?->email)
+        ) {
             $this->notificationService->sendCancelled(
                 $appointment,
                 $historyNote,
@@ -1248,7 +1020,6 @@ class AppointmentService
             $sendNotifications
         ) {
 
-
             $variant = $appointment->branchServiceVariant;
 
             $timezone = $this->timezoneService
@@ -1267,24 +1038,8 @@ class AppointmentService
                 $timezone
             );
 
-            /*Log::info([
-                'range_start' => $range['start_utc']->toDateTimeString(),
-                'range_tz'    => $range['start_utc']->getTimezone()->getName(),
-            ]);*/
-
             $newStart = $range['start_utc'];
             $newEnd   = $range['end_utc'];
-
-            /*Log::info([
-                'booking_date' => $data['booking_date'],
-                'booking_time' => $data['booking_time'],
-                'timezone' => $timezone,
-                'local' => $this->timezoneService->buildLocalDatetime(
-                    $data['booking_date'],
-                    $data['booking_time']
-                ),
-                'utc' => $range['start_utc']->toDateTimeString(),
-            ]);*/
 
             /*
             |--------------------------------------------------------------------------
@@ -1372,11 +1127,6 @@ class AppointmentService
             |--------------------------------------------------------------------------
             */
 
-            /*Log::info([
-                'newStart' => $newStart->toDateTimeString(),
-                'newStart_tz' => $newStart->getTimezone()->getName(),
-            ]);*/
-
             $appointment->update([
 
                 'start_datetime'      => $newStart,
@@ -1442,6 +1192,107 @@ class AppointmentService
                     userId: $data['user_id'] ?? null
                 );
             }
+
+            return $appointment;
+        });
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | NO ASISTIÓ
+    |--------------------------------------------------------------------------
+    */
+    public function noShow(
+        Appointment $appointment,
+        array $data = []
+    ): Appointment {
+
+        $historyNote = !empty($data['note'])
+            ? $data['note']
+            : 'Cita marcada como inasistencia desde el panel de administrador.';
+
+        $appointment->update([
+            'status' => 'no_show',
+            'updated_by' => $data['user_id'] ?? null,
+        ]);
+
+        $this->noteService->create(
+            appointment: $appointment,
+            userId: $data['user_id'] ?? null,
+            type: 'no_show',
+            note: $historyNote
+        );
+
+        return $appointment;
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | COMPLETAR CITA
+    |--------------------------------------------------------------------------
+    */
+    public function complete(
+        Appointment $appointment,
+        array $data
+    ): Appointment {
+
+        return DB::transaction(function () use (
+            $appointment,
+            $data
+        ) {
+
+            $historyNote =
+                !empty($data['note'])
+
+                ? $data['note']
+
+                : 'Cita completada correctamente.';
+
+            $appointment->update([
+
+                'status' => 'completed',
+
+                'final_price' =>
+                $data['final_price'],
+
+                'tip_amount' =>
+                $data['tip_amount'] ?? 0,
+
+                'amount_paid' =>
+                $data['amount_paid'],
+
+                'payment_method' =>
+                $data['payment_method'] ?? null,
+
+                'payment_status' =>
+                $data['payment_status'],
+
+                'updated_by' =>
+                $data['user_id'] ?? null,
+
+            ]);
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Nota historial
+            |--------------------------------------------------------------------------
+            */
+
+            $this->noteService->create(
+
+                appointment: $appointment,
+
+                userId: $data['user_id'] ?? null,
+
+                type: 'completion',
+
+                note: $historyNote
+
+            );
+
 
             return $appointment;
         });

@@ -1,0 +1,35 @@
+info:
+  name: Confirm Appointment
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/me/appointments/5/cancel"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Bearer {{tokenLogin}}
+    - name: X-Organization-Id
+      value: "{{Organization-Id}}"
+    - name: X-Branch-Id
+      value: "{{Branch-Id}}"
+    - name: X-Subsystem-Id
+      value: "{{Subsystem-Id}}"
+  body:
+    type: json
+    data: |-
+      {
+       
+        
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

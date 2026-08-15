@@ -48,6 +48,9 @@ class Appointment extends Model
         'final_price',
         'tip_amount',
 
+        'amount_paid',
+        'payment_method',
+
         'deposit_amount',
         'deposit_status',
 
@@ -65,8 +68,10 @@ class Appointment extends Model
         'created_by',
         'updated_by',
 
+        'rescheduled_by',
         'rescheduled_source',
         'rescheduled_at',
+        'reschedule_reason',
 
         'cancelled_by',
         'cancelled_at',
@@ -91,6 +96,8 @@ class Appointment extends Model
         'booked_price' => 'decimal:2',
         'final_price' => 'decimal:2',
         'tip_amount' => 'decimal:2',
+
+        'amount_paid' => 'decimal:2',
 
         'deposit_amount' => 'decimal:2',
 

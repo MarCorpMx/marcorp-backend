@@ -24,7 +24,12 @@ class RegisterRequest extends FormRequest
         return [
             'first_name'   => 'required|string|min:3|max:100',
             'email'        => 'required|email|unique:users,email',
-            'password'     => 'required|min:8',
+            //'password'     => 'required|min:8',
+            'password' => [
+                'required',
+                'string',
+                'regex:/^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[@$#%])[A-Za-z\d@$#%]{8,100}$/',
+            ],
             'subsystem'   => 'required|string|min:2|max:20',
             'accept_terms' => ['accepted'],
         ];
@@ -45,22 +50,62 @@ class RegisterRequest extends FormRequest
     {
         return [
 
-            'required' => 'El campo :attribute es obligatorio.',
-            //'email' => 'Ingresa un correo electrónico válido.',
-            'exists' => 'La organización seleccionada no existe.',
+            /*
+            |--------------------------------------------------------------------------
+            | Reglas generales
+            |--------------------------------------------------------------------------
+            */
 
-            'min' => [
-                'string' => 'El campo :attribute debe contener al menos :min caracteres.',
-            ],
+            'required' =>
+            'El campo :attribute es obligatorio.',
 
-            'max' => [
-                'string' => 'El campo :attribute no puede exceder :max caracteres.',
-            ],
+            'string' =>
+            'El campo :attribute debe ser texto válido.',
 
-            'string' => 'El campo :attribute debe ser texto válido.',
-            'array' => 'El campo :attribute tiene un formato inválido.',
+            'array' =>
+            'El campo :attribute tiene un formato inválido.',
 
-            'accepted' => 'Debes aceptar los términos para continuar',
+            'min.string' =>
+            'El campo :attribute debe contener al menos :min caracteres.',
+
+            'max.string' =>
+            'El campo :attribute no puede exceder :max caracteres.',
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Correo electrónico
+            |--------------------------------------------------------------------------
+            */
+
+            'email.email' =>
+            'Ese correo electrónico no parece válido. Revísalo e inténtalo nuevamente.',
+
+            'email.unique' =>
+            'Ese correo electrónico ya está registrado. ¿Ya tienes una cuenta?',
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Contraseña
+            |--------------------------------------------------------------------------
+            */
+
+            //'password.confirmed' => 'Las contraseñas no coinciden. Revísalas y vuelve a intentarlo.',
+
+            'password.regex' =>
+            'La contraseña debe tener entre 8 y 100 caracteres e incluir al menos una mayúscula, una minúscula, un número y uno de estos caracteres: @, $, # o %.',
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Términos
+            |--------------------------------------------------------------------------
+            */
+
+            'accepted' =>
+            'Debes aceptar las condiciones de uso para continuar.',
+
         ];
     }
 

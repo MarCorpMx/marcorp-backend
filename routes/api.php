@@ -233,12 +233,10 @@ Route::middleware([
 
         // Profile
         Route::get('/profile', [MeProfileController::class, 'index']); // Funcional
-
         Route::put('/profile', [MeProfileController::class, 'update']); // Funcional
 
         // Security
         Route::get('/sessions', [MeSecurityController::class, 'index']); // Funcional
-
         Route::delete(
             '/sessions/{session}',
             [MeSecurityController::class, 'destroy']
@@ -259,7 +257,6 @@ Route::middleware([
         Route::get('/usage', [MeUsageController::class, 'index']); // Funcional
 
         // Support
-
         Route::get('/support', [MeSupportController::class, 'index']); // Funcional
 
         Route::post('/support', [MeSupportController::class, 'store']); // Funcional
@@ -392,18 +389,14 @@ Route::middleware([
         |--------------------------------------------------------------------------
         */
         Route::get('/appointments', [AppointmentController::class, 'index']); // Funcional
+        Route::post('/appointments', [AppointmentController::class, 'store']); // Funcional
 
-        // Crear la cita michelle
-        Route::post('/appointments', [AppointmentController::class, 'store']);
-
-
-        Route::get('/appointments/{appointment}', [\App\Http\Controllers\Api\AppointmentController::class, 'show']);
-        Route::put('/appointments/{appointment}', [\App\Http\Controllers\Api\AppointmentController::class, 'update']);
-        Route::delete('/appointments/{appointment}', [\App\Http\Controllers\Api\AppointmentController::class, 'destroy']);
-        Route::patch(
-            '/appointments/{appointment}/status',
-            [\App\Http\Controllers\Api\AppointmentController::class, 'updateStatus']
-        );
+        Route::post('/appointments/{appointment}/confirm', [AppointmentController::class, 'confirm']); 
+        Route::post('/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel']); 
+        Route::post('/appointments/{appointment}/reschedule', [AppointmentController::class, 'reschedule']); 
+        Route::post('/appointments/{appointment}/complete', [AppointmentController::class, 'complete']); 
+        Route::post('/appointments/{appointment}/no-show', [AppointmentController::class, 'noShow']); 
+        
 
 
         /*

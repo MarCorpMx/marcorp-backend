@@ -28,6 +28,8 @@ use App\Services\Organization\OrganizationPlanService;
 
 use Carbon\Carbon;
 
+use App\Helpers\AvailabilityErrorHelper;
+
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -224,8 +226,6 @@ class AppointmentController extends Controller
         return AppointmentResource::collection($appointments);
     }
 
-
-
     /*
     |--------------------------------------------------------------------------
     | Crear cita
@@ -335,226 +335,430 @@ class AppointmentController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | Mostrar cita específica - rombi (verificar staffMember)
+    | Confirmar cita
     |--------------------------------------------------------------------------
     */
-    public function show(Request $request, Appointment $appointment)
+    public function confirm(Request $request, Appointment $appointment)
     {
-        $organization = $this->getOrganization($request);
-        //$this->authorizeAppointment($request, $appointment);
 
-        return response()->json(
-            $appointment->load(['client', 'staffMember', 'service'])
+        $appointment = $this->resolveAppointment(
+            $request,
+            $appointment
         );
-    }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Actualizar cita
-    |--------------------------------------------------------------------------
-    */
-    public function update(Request $request, Appointment $appointment)
-    {
-        $organization = $this->getOrganization($request);
-        //$this->authorizeAppointment($request, $appointment);
-
-        $validated = $request->validate([
-            'start_datetime' => ['sometimes', 'date'],
-            'end_datetime' => ['sometimes', 'date', 'after:start_datetime'],
-            'status' => [
-                'sometimes',
-                Rule::in([
-                    'pending',
-                    'confirmed',
-                    'completed',
-                    'rescheduled',
-                    'cancelled',
-                    'no_show'
-                ])
-            ],
-            'notes' => ['nullable', 'string'],
-        ]);
-
-        $appointment->update($validated);
-
-        return response()->json(
-            $appointment->load(['client', 'staffMember', 'service'])
+        $data = $this->validateCommonActionData(
+            $request
         );
-    }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Actualizar estatus de la cita
-    |--------------------------------------------------------------------------
-    */
-    public function updateStatus(Request $request, Appointment $appointment)
-    {
-        $organization = $this->getOrganization($request);
+        $data['user_id'] = $request->user()->id;
 
-        $validated = $request->validate([
-            'status' => [
-                'required',
-                Rule::in([
-                    'pending',
-                    'confirmed',
-                    'completed',
-                    'rescheduled',
-                    'cancelled',
-                    'no_show'
-                ])
-            ],
-            'note' => ['nullable', 'string', 'max:1000']
-        ]);
+        $data['reason'] = $data['note'] ?? null;
 
-        $userId = $request->user()->id;
-        $status = $validated['status'];
-
-        switch ($status) {
-
-            case 'confirmed':
-                $this->appointmentService->confirm(
-                    $appointment,
-                    [
-                        'user_id' => $userId,
-                        'reason' => $validated['note'] ?? 'Confirmada desde panel'
-                    ],
-                    'admin'
-                );
-                break;
-
-            case 'cancelled':
-                $this->appointmentService->cancel(
-                    $appointment,
-                    [
-                        'user_id' => $userId,
-                        'reason' => $validated['note'] ?? 'Cancelada desde panel'
-                    ],
-                    'admin'
-                );
-                break;
-
-            case 'no_show':
-                $appointment->update(['status' => 'no_show']);
-
-                $this->appointmentService->createNote(
-                    $appointment,
-                    $userId,
-                    'no_show',
-                    $validated['note'] ?? 'Cliente no asistió'
-                );
-                break;
-
-            case 'completed':
-                $appointment->update(['status' => 'completed']);
-
-                $this->appointmentService->createNote(
-                    $appointment,
-                    $userId,
-                    'completed',
-                    $validated['note'] ?? 'Cita completada'
-                );
-                break;
-
-            case 'rescheduled':
-                // aquí después conectas con reschedule()
-                $appointment->update(['status' => 'rescheduled']);
-
-                $this->appointmentService->createNote(
-                    $appointment,
-                    $userId,
-                    'reschedule',
-                    $validated['note'] ?? 'Cita reagendada'
-                );
-                break;
-
-            default:
-                $appointment->update(['status' => $status]);
-
-                $this->appointmentService->createNote(
-                    $appointment,
-                    $userId,
-                    'admin_note',
-                    $validated['note']
-                );
-                break;
-        }
+        $appointment = $this->appointmentService->confirm(
+            appointment: $appointment,
+            data: $data,
+            source: 'admin',
+            sendNotifications: $data['notification_email_client'] ?? true
+        );
 
         return response()->json([
-            'data' => $appointment->fresh([
+            'message' => 'Cita confirmada correctamente.',
+            'appointment' => $appointment->fresh([
                 'client',
-                'serviceVariant.service'
-            ])
+                'staffMember',
+                'branch',
+                'branchServiceVariant',
+            ]),
         ]);
-
-        //$appointment->status = $validated['status'];
-        //$appointment->save();
-
-        /*
-        |-------------------------------------------------
-        | Crear nota interna si hay comentario
-        |-------------------------------------------------
-        */
-        /*if (!empty($validated['note'])) {
-
-            //$this->appointmentService->createNote
-            AppointmentNote::create([
-                'appointment_id' => $appointment->id,
-                'user_id' => $request->user()->id,
-                'note' => $validated['note'],
-                'type' => match ($validated['status']) {
-                    'cancelled' => 'cancellation',
-                    'no_show' => 'no_show',
-                    'rescheduled' => 'reschedule',
-                    default => 'admin_note'
-                }
-            ]);
-        }*/
-
-        /*
-        |-------------------------------------------------
-        | Eventos futuros (correo / notificaciones)
-        |-------------------------------------------------
-        */
-        /*if ($appointment->status === 'confirmed') {
-            // enviar correo confirmación
-        }
-
-        if ($appointment->status === 'cancelled') {
-            // enviar aviso cancelación
-        }*/
-
-        /*return response()->json([
-            'data' => $appointment
-        ]);*/
     }
 
     /*
     |--------------------------------------------------------------------------
-    | Eliminar cita
+    | Cancelar cita
     |--------------------------------------------------------------------------
     */
-    public function destroy(Request $request, Appointment $appointment)
+    public function cancel(Request $request, Appointment $appointment)
     {
-        //$this->authorizeAppointment($request, $appointment);
 
-        $appointment->delete();
+        $appointment = $this->resolveAppointment(
+            $request,
+            $appointment
+        );
+
+        $data = $this->validateCommonActionData(
+            $request
+        );
+
+        $data = array_merge(
+            $data,
+            $request->validate(
+                [
+                    'note' => [
+                        'required',
+                        'string',
+                        'max:1000',
+                    ],
+                ],
+                [
+                    'note.required' => 'Indica el motivo de la cancelación.',
+                    'note.string'   => 'El motivo de la cancelación debe ser texto válido.',
+                    'note.max'      => 'El motivo de la cancelación no puede superar los 1000 caracteres.',
+                ]
+            )
+        );
+
+        $data['reason'] = $data['note'] ?? null;
+
+        $data['user_id'] = $request->user()->id;
+
+        $appointment = $this->appointmentService->cancel(
+            appointment: $appointment,
+            data: $data,
+            source: 'admin',
+            sendNotifications: $data['notification_email_client'] ?? true
+        );
 
         return response()->json([
-            'message' => 'Appointment deleted successfully'
+            'message' => 'Cita cancelada correctamente.',
+            'appointment' => $appointment->fresh(),
         ]);
     }
 
     /*
     |--------------------------------------------------------------------------
-    | Seguridad: evitar acceso cruzado de organizaciones
+    | Reagendar cita
+    |--------------------------------------------------------------------------
+    */
+    public function reschedule(Request $request, Appointment $appointment)
+    {
+
+        $appointment = $this->resolveAppointment(
+            $request,
+            $appointment
+        );
+
+        $data = $this->validateCommonActionData(
+            $request
+        );
+
+        $data = array_merge(
+            $data,
+            $request->validate(
+                [
+                    'start_datetime_local' => [
+                        'required',
+                        'date',
+                    ],
+
+                    'reason' => [
+                        'required',
+                        'string',
+                        'max:1000',
+                    ],
+                ],
+                [
+                    'start_datetime_local.required' =>
+                    'Selecciona la nueva fecha y horario.',
+
+                    'start_datetime_local.date' =>
+                    'La nueva fecha y horario no son válidos.',
+
+                    'reason.required' =>
+                    'Indica el motivo del cambio.',
+
+                    'reason.string' =>
+                    'El motivo del cambio no es válido.',
+
+                    'reason.max' =>
+                    'El motivo del cambio es demasiado largo.',
+                ]
+            )
+        );
+
+        $localDateTime = Carbon::parse(
+            $data['start_datetime_local']
+        );
+
+        try {
+            $appointment = $this->appointmentService->reschedule(
+                appointment: $appointment,
+
+                data: [
+
+                    'booking_date' => $localDateTime->format('Y-m-d'),
+
+                    // IMPORTANTE:
+                    // buildLocalDatetime() agrega :00 internamente,
+                    // por eso aquí mandamos H:i y NO H:i:s.
+                    'booking_time' => $localDateTime->format('H:i'),
+
+                    'reason' => $data['reason'],
+                    'user_id' => $request->user()?->id,
+                ],
+
+                source: 'admin',
+
+                sendNotifications: $data['notification_email_client'] ?? true
+            );
+        } catch (\Exception $e) {
+
+            $availabilityCodes = [
+
+                'appointment_conflict',
+
+                'manual_block_conflict',
+
+                'recurring_block_conflict',
+
+                'outside_working_hours',
+
+                'non_working_day',
+
+                'no_schedule',
+
+                'multi_day_not_allowed',
+
+            ];
+
+            if (in_array($e->getMessage(), $availabilityCodes, true)) {
+
+                AvailabilityErrorHelper::throw(
+                    $e->getMessage()
+                );
+            }
+
+            throw $e;
+        }
+
+        return response()->json([
+            'message' => 'La cita fue reagendada correctamente.',
+            'appointment' => $appointment->fresh(),
+        ]);
+    }
+
+    public function complete(Request $request, Appointment $appointment)
+    {
+
+        $appointment = $this->resolveAppointment(
+            $request,
+            $appointment
+        );
+
+        $data = $this->validateCommonActionData(
+            $request
+        );
+
+        $data = array_merge(
+            $data,
+            $request->validate(
+                [
+
+                    'final_price' => [
+                        'required',
+                        'numeric',
+                        'min:0',
+                        'max:999999.99',
+                    ],
+
+                    'tip_amount' => [
+                        'nullable',
+                        'numeric',
+                        'min:0',
+                        'max:999999.99',
+                    ],
+
+                    'amount_paid' => [
+                        'required',
+                        'numeric',
+                        'min:0',
+                        'max:999999.99',
+                    ],
+
+                    'payment_method' => [
+                        'nullable',
+                        'string',
+                        'max:50',
+                    ],
+
+                    'payment_status' => [
+                        'required',
+                        'in:pending,partial,paid',
+                    ],
+
+                    'note' => [
+                        'nullable',
+                        'string',
+                        'max:5000',
+                    ],
+
+                ],
+                [
+
+                    'final_price.required' =>
+                    'Indica el costo final del servicio.',
+
+                    'final_price.numeric' =>
+                    'El costo final no es válido.',
+
+                    'final_price.min' =>
+                    'El costo final no puede ser negativo.',
+
+                    'tip_amount.numeric' =>
+                    'La propina no es válida.',
+
+                    'amount_paid.required' =>
+                    'Indica cuánto se recibió.',
+
+                    'amount_paid.numeric' =>
+                    'El importe recibido no es válido.',
+
+                    'amount_paid.min' =>
+                    'El importe recibido no puede ser negativo.',
+
+                    'payment_status.required' =>
+                    'Indica el estado del pago.',
+
+                    'payment_status.in' =>
+                    'El estado del pago no es válido.',
+
+                    'note.string' =>
+                    'La nota no es válida.',
+
+                ]
+            )
+        );
+
+        $appointment = $this->appointmentService->complete(
+            appointment: $appointment,
+
+            data: [
+                'final_price' => $data['final_price'],
+                'tip_amount' => $data['tip_amount'] ?? 0,
+                'amount_paid' => $data['amount_paid'],
+                'payment_method' => $data['payment_method'] ?? null,
+                'payment_status' => $data['payment_status'],
+                'note' => $data['note'] ?? null,
+                'user_id' => $request->user()?->id,
+            ]
+        );
+
+        return response()->json([
+            'message' => 'La cita fue completada correctamente.',
+            'appointment' => $appointment->fresh(),
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | No asistió
+    |--------------------------------------------------------------------------
+    */
+    public function noShow(Request $request, Appointment $appointment)
+    {
+
+        $appointment = $this->resolveAppointment(
+            $request,
+            $appointment
+        );
+
+        $data = $this->validateCommonActionData(
+            $request
+        );
+
+        $data['user_id'] = $request->user()->id;
+
+        $data = array_merge(
+            $data,
+            $request->validate(
+                [
+                    'note' => [
+                        'nullable',
+                        'string',
+                        'max:1000',
+                    ],
+                ],
+                [
+                    'note.string' =>
+                    'La nota de inasistencia no es válida.',
+
+                    'note.max' =>
+                    'La nota de inasistencia es demasiado larga.',
+                ]
+            )
+        );
+
+        $appointment = $this->appointmentService->noShow(
+            appointment: $appointment,
+            data: $data
+        );
+
+        return response()->json([
+            'message' => 'La cita fue marcada como inasistencia.',
+            'appointment' => $appointment->fresh(),
+        ]);
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Resolver cita dentro del contexto actual
     |--------------------------------------------------------------------------
     */
 
+    private function resolveAppointment(
+        Request $request,
+        Appointment $appointment
+    ): Appointment {
 
-    /*private function authorizeAppointment(Request $request, Appointment $appointment)
-    {
-        if ($appointment->organization_id !== $request->user()->organization_id) {
-            abort(403, 'Unauthorized');
+        $organization = $this->getOrganization($request);
+
+        $branch = $request->attributes->get('branch');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Validar organización
+        |--------------------------------------------------------------------------
+        */
+
+        if ($appointment->organization_id !== $organization->id) {
+            abort(404, 'Cita no encontrada.');
         }
-    }*/
+
+        /*
+        |--------------------------------------------------------------------------
+        | Validar sucursal
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            !$branch ||
+            $appointment->branch_id !== $branch->id
+        ) {
+            abort(404, 'Cita no encontrada.');
+        }
+
+        return $appointment;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Validación común de acciones
+    |--------------------------------------------------------------------------
+    */
+    private function validateCommonActionData(
+        Request $request
+    ): array {
+
+        return $request->validate([
+            'note' => [
+                'nullable',
+                'string',
+            ],
+
+            'notification_email_client' => [
+                'nullable',
+                'boolean',
+            ],
+        ]);
+    }
 }
