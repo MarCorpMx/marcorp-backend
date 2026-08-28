@@ -33,14 +33,14 @@ class PasswordResetController extends Controller
         // Human delay
         $formTime = (int) $request->input('form_time');
 
+        $difference = $formTime
+            ? now()->timestamp - $formTime
+            : null;
+
         if (
-            app()->environment('production')
-            //app()->environment('local')
-            &&
             (
-                !$formTime
-                ||
-                now()->timestamp - $formTime < 3
+                !$formTime ||
+                ($difference !== null && $difference >= 0 && $difference < 3)
             )
         ) {
 

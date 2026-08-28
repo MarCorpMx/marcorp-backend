@@ -25,6 +25,21 @@ class AppointmentResource extends JsonResource
                 'name' => $this->client?->full_name ?? $this->client?->name,
             ],
 
+            'pet' => $this->pet ? [
+                'id' => $this->pet->id,
+                'name' => $this->pet->name,
+                'species' => $this->pet->species,
+                'speciesCustom' => $this->pet->species_custom,
+                'breed' => $this->pet->breed,
+                'gender' => $this->pet->gender,
+                'weight' => $this->pet->weight,
+                'weightUnit' => $this->pet->weight_unit,
+                'color' => $this->pet->color,
+                'birthDate' => $this->pet->birth_date?->format('Y-m-d'),
+                'photoUrl' => $this->pet->photo_url,
+                'status' => $this->pet->status,
+            ] : null,
+
             'service' => [
                 'id' => $this->serviceVariant?->id,
                 'main' => [
@@ -47,6 +62,8 @@ class AppointmentResource extends JsonResource
             'mode' => $this->mode,
 
             'status' => $this->status,
+
+            'notes' => $this->notes,
 
             'appointmentNotes' => $this->appointmentNotes->map(function ($note) {
                 return [

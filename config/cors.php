@@ -10,7 +10,10 @@ return [
         'https://qa.agenda.marcorp.mx',
         'https://agenda.marcorp.mx',
         'https://qa.app.marcorp.mx',
-        'https://app.marcorp.mx'
+        'https://qa.rombi.marcorp.mx',
+        'https://rombi.marcorp.mx',
+        'https://app.marcorp.mx',
+
     ],
 
     'allowed_origins_patterns' => [

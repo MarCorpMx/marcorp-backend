@@ -50,6 +50,41 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request)
     {
+        // Honeypot
+        if ($request->filled('website')) {
+            abort(
+                403,
+                'Solicitud inválida.'
+            );
+        }
+
+        // Human delay
+        $formTime = (int) $request->input('form_time');
+
+        $difference = $formTime
+            ? now()->timestamp - $formTime
+            : null;
+
+        if (
+            (
+                !$formTime ||
+                ($difference !== null && $difference >= 0 && $difference < 3)
+            )
+        ) {
+
+            abort(
+                429,
+                'Solicitud demasiado rápida.'
+            );
+        }
+
+        if (config('app.rombi_demo_mode')) {
+            throw ValidationException::withMessages([
+                'registration' => [
+                    'El registro de nuevas cuentas está deshabilitado en el entorno demo.'
+                ],
+            ]);
+        }
 
         $subsystemCode = $request->subsystem;
         $subsystemId = $this->subsystemResolver->resolve($subsystemCode);

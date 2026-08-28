@@ -17,10 +17,6 @@ class PublicBranchResource extends JsonResource
 
             'description' => $this->description,
 
-            /*'logo_url' => $this->logo_url
-                ? url(Storage::url($this->logo_url))
-                : null,*/
-
             'phone' => $this->show_phone
                 ? $this->phone
                 : null,

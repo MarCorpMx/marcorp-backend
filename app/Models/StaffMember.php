@@ -213,8 +213,18 @@ class StaffMember extends Model
             return null;
         }
 
-        return url(
+        $storage = Storage::disk('public');
+
+        if (!$storage->exists($value)) {
+            return null;
+        }
+
+        $url = url(
             Storage::url($value)
         );
+
+        $version = $storage->lastModified($value);
+
+        return $url . '?v=' . $version;
     }
 }

@@ -68,5 +68,9 @@ return [
         'front_principal_url' => env('MARCORP_URL'),
     ],
 
+    'recaptcha' => [
+        'secret_marcorp' => env('RECAPTCHA_SECRET_MARCORP'),
+    ],
+
 
 ];

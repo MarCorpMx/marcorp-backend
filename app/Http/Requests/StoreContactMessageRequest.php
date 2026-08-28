@@ -39,6 +39,11 @@ class StoreContactMessageRequest extends FormRequest
                 'integer',
             ],
 
+            'recaptcha_token' => [
+                'nullable',
+                'string',
+            ],
+
             //'organization_slug' => 'required|exists:organizations,slug',
             'organization_slug' => 'required|string|max:150',
 

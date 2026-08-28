@@ -57,10 +57,7 @@ class BusinessLayout
 
         $primaryColor = $organization?->primary_color ?? '#10b981';
 
-        $logoUrl =
-            $organization?->logo_url
-            ? url(Storage::url($organization->logo_url))
-            : null;
+        $logoUrl = $organization?->logo_url;
 
         $website =
             $branch?->website

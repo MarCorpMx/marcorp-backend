@@ -22,6 +22,24 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
+
+            /*
+            |--------------------------------------------------------------------------
+            | Anti Spam
+            |--------------------------------------------------------------------------
+            */
+
+            'website' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+
+            'form_time' => [
+                'required',
+                'integer',
+            ],
+
             'first_name'   => 'required|string|min:3|max:100',
             'email'        => 'required|email|unique:users,email',
             //'password'     => 'required|min:8',

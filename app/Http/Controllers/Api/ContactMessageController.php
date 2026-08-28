@@ -13,6 +13,7 @@ use App\Services\NotificationService;
 use App\Services\Organization\OrganizationPlanService;
 use App\Services\ContactMessageNotificationService;
 
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 
@@ -39,16 +40,29 @@ class ContactMessageController extends Controller
         // Human delay
         $formTime = (int) $request->input('form_time');
 
+        $difference = $formTime
+            ? now()->timestamp - $formTime
+            : null;
+
         if (
-            app()->environment('production')
+            //app()->environment('production')
             //app()->environment('local')
-            &&
+            //&&
             (
-                !$formTime
-                ||
-                now()->timestamp - $formTime < 3
+                !$formTime ||
+                ($difference !== null && $difference >= 0 && $difference < 3)
             )
         ) {
+
+            /*Log::info('CONTACT FORM TIME', [
+                'form_time' => $request->input('form_time'),
+                'form_time_int' => $formTime,
+                'now' => now()->timestamp,
+                'difference' => $formTime
+                    ? now()->timestamp - $formTime
+                    : null,
+                'environment' => app()->environment(),
+            ]);*/
 
             abort(
                 429,
@@ -90,6 +104,13 @@ class ContactMessageController extends Controller
             ], 403);
         }
 
+
+        // reCAPTCHA únicamente para MarCorp
+        if ($organization->slug === 'marcorp') {
+            $this->validateRecaptcha($request);
+        }
+
+
         // Guardar mensaje en DB
         $contactMessage = ContactMessage::create([
             'uuid' => Str::uuid(),
@@ -129,59 +150,6 @@ class ContactMessageController extends Controller
             $contactMessage
         );
 
-
-        // Enviar correo automático de NOTIFICACION INTERNA
-        /* try {
-            $this->notificationService->trigger(
-                'contact_internal_notification',
-                [
-                    'first_name' => $request->first_name,
-                    'last_name'  => $request->last_name,
-                    'email'      => $request->email,
-                    'organization_name' => $organization->name,
-                    'message'    => $request->message,
-                    'subject'    => $request->subject,
-                    'services'   => $request->services,
-                ],
-                organization: $organization,
-                branch: null,
-                //recipient: $organization->email,
-                recipient: null,
-                //recipientName: $organization->name,
-                recipientName: null,
-                notifiable: $contactMessage,
-                subsystemCode: 'web',
-                applyNotificationRecipients: true
-            );
-        } catch (\Exception $e) {
-            Log::error("Error notification internal: " . $e->getMessage());
-        }*/
-
-        // Enviar correo automático de respuesta (USUARIO FINAL)
-        /*try {
-            $this->notificationService->trigger(
-                'contact_auto_reply',
-                [
-                    'first_name' => $request->first_name,
-                    'last_name'  => $request->last_name,
-                    'organization_name' => $organization->name,
-                    'message'    => $request->message,
-                    'subject'    => $request->subject,
-                    'services'   => $request->services,
-                ],
-                
-
-                organization: $organization,
-                branch: null,
-                recipient: $request->email,
-                recipientName: $request->first_name,
-                notifiable: $contactMessage,
-                subsystemCode: 'web',
-            );
-        } catch (\Exception $e) {
-            Log::error("Error notification auto reply: " . $e->getMessage());
-        }*/
-
         $successMessage = $organization->metadata['contact_success_message']
             ?? 'Gracias por contactarnos. Te responderemos pronto.';
 
@@ -189,5 +157,35 @@ class ContactMessageController extends Controller
             'ok' => true,
             'message' => $successMessage
         ], 201);
+    }
+
+    private function validateRecaptcha(
+        StoreContactMessageRequest $request
+    ): void {
+        $token = $request->input('recaptcha_token');
+
+        if (!$token) {
+            abort(
+                403,
+                'No se pudo validar el reCAPTCHA.'
+            );
+        }
+
+        $response = Http::asForm()
+            ->post(
+                'https://www.google.com/recaptcha/api/siteverify',
+                [
+                    'secret' => config('services.recaptcha.secret_marcorp'),
+                    'response' => $token,
+                    'remoteip' => $request->ip(),
+                ]
+            );
+
+        if (!$response->successful() || !$response->json('success')) {
+            abort(
+                403,
+                'No se pudo validar el reCAPTCHA.'
+            );
+        }
     }
 }

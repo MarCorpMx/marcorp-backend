@@ -109,6 +109,7 @@ class AppointmentController extends Controller
             ->where('branch_id', $branch->id)
             ->with([
                 'client',
+                'pet',
                 'staff',
                 'serviceVariant.service',
                 'appointmentNotes.user'

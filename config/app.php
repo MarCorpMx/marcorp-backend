@@ -126,4 +126,6 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    'rombi_demo_mode' => env('ROMBI_DEMO_MODE', false),
+
 ];
