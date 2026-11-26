@@ -72,5 +72,15 @@ return [
         'secret_marcorp' => env('RECAPTCHA_SECRET_MARCORP'),
     ],
 
+    'margaret' => [
+        'driver'   => env('MARGARET_DRIVER', 'mock'),
+        'provider' => env('MARGARET_PROVIDER', 'gemini'),
+        'model'    => env('MARGARET_MODEL', 'gemini-2.5-flash'),
+        'timeout'  => (int) env('MARGARET_TIMEOUT', 8),
+        'retries'  => (int) env('MARGARET_RETRIES', 1),
+        'rex_mode' => env('MARGARET_REX_MODE', 'enforce'),
+        'key'      => env('GEMINI_KEY_MARGARET'),
+    ],
+
 
 ];

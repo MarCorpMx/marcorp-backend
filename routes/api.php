@@ -56,6 +56,9 @@ use App\Http\Controllers\Api\Public\PublicPlansController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 
+// IA's
+use App\Http\Controllers\Api\Agents\MargaretController;
+
 /*
 |--------------------------------------------------------------------------
 | TEST
@@ -87,6 +90,9 @@ Route::prefix('v1')->group(function () {
         ->name('api.contact-messages.store')
         ->middleware('throttle:3,1'); // 3 mensajes por minuto
 
+    Route::post('/margaret', [MargaretController::class, 'store'])
+        ->name('api.margaret.store')
+        ->middleware('throttle:10,1');
 });
 
 /*
@@ -220,7 +226,7 @@ Route::middleware([
         Route::get('/admin/organizations', [AdminTemporalController::class, 'show']); // Funcional - Temporal
         Route::post('/admin/organizations/change-plan', [AdminTemporalController::class, 'changePlan']); // Funcional - Temporal
         Route::post('/admin/demo-organizations', [AdminTemporalController::class, 'createDemo']); // Funcional - Temporal
-        
+
 
         /*
         |--------------------------------------------------------------------------
@@ -391,12 +397,12 @@ Route::middleware([
         Route::get('/appointments', [AppointmentController::class, 'index']); // Funcional
         Route::post('/appointments', [AppointmentController::class, 'store']); // Funcional
 
-        Route::post('/appointments/{appointment}/confirm', [AppointmentController::class, 'confirm']); 
-        Route::post('/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel']); 
-        Route::post('/appointments/{appointment}/reschedule', [AppointmentController::class, 'reschedule']); 
-        Route::post('/appointments/{appointment}/complete', [AppointmentController::class, 'complete']); 
-        Route::post('/appointments/{appointment}/no-show', [AppointmentController::class, 'noShow']); 
-        
+        Route::post('/appointments/{appointment}/confirm', [AppointmentController::class, 'confirm']);
+        Route::post('/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel']);
+        Route::post('/appointments/{appointment}/reschedule', [AppointmentController::class, 'reschedule']);
+        Route::post('/appointments/{appointment}/complete', [AppointmentController::class, 'complete']);
+        Route::post('/appointments/{appointment}/no-show', [AppointmentController::class, 'noShow']);
+
 
 
         /*
