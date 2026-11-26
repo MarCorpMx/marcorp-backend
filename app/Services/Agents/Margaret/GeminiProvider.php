@@ -46,6 +46,9 @@ class GeminiProvider implements AgentProvider
                 'generationConfig' => [
                     'temperature' => 0.3,
                     'maxOutputTokens' => 512,
+                    'thinkingConfig' => [
+                        'thinkingBudget' => 0,
+                    ],
                 ],
             ]);
 
@@ -94,13 +97,15 @@ class GeminiProvider implements AgentProvider
             return mb_substr(trim($json['reply']), 0, 600);
         }
 
-        // Intento 2: el modelo se cortó antes de cerrar el JSON.
-        // Recuperamos solo el contenido de "reply" aunque esté incompleto.
-        if (preg_match('/"\s*reply\s*"\s*:\s*"((?:\\\\.|[^"\\\\])*)/', $clean, $m) === 1) {
-            $reply = stripcslashes($m[1]);
-            $reply = trim($reply);
+        // Intento 2: el JSON quedó inválido por comillas internas o barras invertidas.
+        // Recuperamos todo el contenido de "reply" hasta el cierre real del objeto.
+        if (preg_match('/\"\s*reply\s*\"\s*:\s*\"(.*)\"\s*\}?\s*$/s', $clean, $m) === 1) {
+            $reply = trim(stripcslashes($m[1]));
 
-            if ($reply !== '') {
+            if (
+                $reply !== ''
+                && preg_match('/\",\s*\"[A-Za-z_][A-Za-z0-9_]*\"\s*:/', $reply) !== 1
+            ) {
                 return mb_substr($reply, 0, 600);
             }
         }
