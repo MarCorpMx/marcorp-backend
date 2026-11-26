@@ -91,60 +91,25 @@ class GeminiProvider implements AgentProvider
             && is_string($json['reply'])
             && trim($json['reply']) !== ''
         ) {
-            $reply = trim($json['reply']);
-
-            return $this->isTruncated($reply) ? null : mb_substr($reply, 0, 600);
+            return mb_substr(trim($json['reply']), 0, 600);
         }
 
-        // Intento 2: comillas internas sin escapar rompieron el JSON.
-        // Tomamos el valor de "reply" hasta el último cierre antes de } o final.
-        if (preg_match('/"\s*reply\s*"\s*:\s*"(.*)"\s*\}?\s*$/s', $clean, $m) === 1) {
-            $reply = trim(stripcslashes($m[1]));
+        // Intento 2: el modelo se cortó antes de cerrar el JSON.
+        // Recuperamos solo el contenido de "reply" aunque esté incompleto.
+        if (preg_match('/"\s*reply\s*"\s*:\s*"((?:\\\\.|[^"\\\\])*)/', $clean, $m) === 1) {
+            $reply = stripcslashes($m[1]);
+            $reply = trim($reply);
 
-            if ($reply === '') {
-                return null;
+            if ($reply !== '') {
+                return mb_substr($reply, 0, 600);
             }
-
-            // Si se colaron otras claves, mejor fallback que un valor mezclado.
-            if (preg_match('/",\s*"[A-Za-z_][A-Za-z0-9_]*"\s*:/', $reply) === 1) {
-                return null;
-            }
-
-            return $this->isTruncated($reply) ? null : mb_substr($reply, 0, 600);
         }
 
         // Intento 3: texto plano, nunca devolver el wrapper del JSON roto.
-        if (str_starts_with($clean, '{') || str_starts_with($clean, '[') || str_starts_with($clean, '`')) {
+        if (str_starts_with($clean, '{') || str_starts_with($clean, '[')) {
             return null;
         }
 
-        $plain = mb_substr($clean, 0, 600);
-
-        return $this->isTruncated($plain) ? null : $plain;
-    }
-
-    /**
-     * Un borrador que termina en artículo o preposición está cortado.
-     * Devuelve null para que el backend use su fallback determinista.
-     */
-    private function isTruncated(string $reply): bool
-    {
-        $text = rtrim($reply, " \t\n\r\0\x0B\"'.,;:!?¿¡)");
-
-        if ($text === '' || preg_match('/[.!?]$/u', $text) === 1) {
-            return false;
-        }
-
-        if (preg_match('/\p{L}+$/u', $text, $m) !== 1) {
-            return false;
-        }
-
-        $last = mb_strtolower($m[0], 'UTF-8');
-
-        return in_array($last, [
-            'a', 'al', 'de', 'del', 'la', 'el', 'los', 'las', 'un', 'una', 'unos', 'unas',
-            'en', 'y', 'o', 'para', 'por', 'con', 'sin', 'sobre',
-            'the', 'of', 'to', 'and', 'for', 'with', 'an',
-        ], true);
+        return mb_substr($clean, 0, 600);
     }
 }
