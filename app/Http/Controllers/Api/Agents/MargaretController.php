@@ -47,6 +47,14 @@ class MargaretController extends Controller
 
         $result = $this->guard->checkOutput($draft, $lang, $case, $data['message']);
 
+        logger()->info('MARGARET_INTENT', [
+            'lang' => $lang,
+            'bucket' => $this->rules->bucket($case),
+            'service' => $case['service'],
+            'action' => $case['action'],
+            'reason' => $result['reason'] ?? null,
+        ]);
+
         return $this->respond($result, $case);
     }
 
